@@ -15,7 +15,15 @@ Estado actualizado para retomar el proyecto en otra sesión.
 
 ## Fase actual
 
-**Fase 0 — Entorno y “Hola mundo”.**
+**Fase 1 — Criptografía y base de datos.**
+
+## Estado de la fase 0
+
+**Terminada y confirmada.**
+- APK instalado y abierto en el Samsung Galaxy A26.
+- Pantalla “Atomic Pass — Entorno verificado” visible en el celular.
+- Sin permiso `INTERNET`.
+- Commit final de la fase 0 hecho.
 
 ## Decisiones aprobadas
 
@@ -106,48 +114,45 @@ Hecho:
   - `docs/SEGURIDAD.md`;
   - `docs/PROGRESO.md`.
 
-### 2026-12-13 — Fase 0 en curso
+### 2026-12-13 — Fase 0 terminada
 
 Hecho:
 
-- Verificado entorno:
-  - Android Studio y JBR disponibles;
-  - SDK disponible en `~/Android/Sdk`;
-  - `adb` disponible;
-  - Gradle 9.6.0 disponible.
-- Creada estructura mínima:
-  - `app`;
-  - Compose;
-  - Material 3;
-  - tema claro/oscuro básico;
-  - pantalla “Hola mundo”;
-  - test unitario mínimo.
-- Adaptado a AGP 9:
-  - eliminado `org.jetbrains.kotlin.android`;
-  - activado Kotlin integrado de AGP;
-  - eliminado `kotlinOptions`.
-- Configurado `compileSdk = 37` con `compileSdkMinor = 1`.
-- Mantenido `targetSdk = 36` y `minSdk = 34`.
-- Añadidas reglas de extracción de datos para bloquear copia en la nube y transferencia entre dispositivos.
-- `assembleDebug`, `testDebugUnitTest` y `lintDebug` en verde.
-- APK debug generado.
-- Inspección de permisos del APK:
-  - sin `INTERNET`;
-  - solo aparece el permiso interno generado por AndroidX para receptores dinámicos no exportados.
+- Verificado entorno: Android Studio, JBR (OpenJDK 25), SDK, `adb`, Gradle 9.6.0.
+- Creada estructura mínima con Compose, Material 3, tema claro/oscuro.
+- Adaptado a AGP 9.5.3: Kotlin integrado de AGP, sin `kotlin-android`.
+- `compileSdk = 37`, `compileSdkMinor = 1`, `targetSdk = 36`, `minSdk = 34`.
+- `allowBackup=false` y reglas de extracción de datos para bloquear copia en la nube y D2D.
+- `assembleDebug`, `testDebugUnitTest`, `lintDebug` en verde.
+- APK debug instalado y abierto en Samsung Galaxy A26 (Android 16).
+- Sin permiso `INTERNET`.
+- Commit de la fase 0 hecho.
+
+### 2026-12-13 — Fase 1 terminada
+
+Hecho:
+
+- Creado módulo `core:crypto` (Kotlin puro, sin dependencia de Android).
+- Implementado `AesGcm`: AES-256-GCM con nonce aleatorio de 96 bits, etiqueta de 128 bits y AAD vinculado a id/versión.
+- Implementado `Hkdf`: HKDF-SHA-256 con separación de dominios mediante etiquetas (info).
+- Implementado `Kdf`: PBKDF2WithHmacSHA256 del JDK (210,000 iteraciones, sal aleatoria, borrado de CharArray).
+  - Nota: objetivo final es Argon2id; PBKDF2 es el paso intermedio funcional por compatibilidad con Bouncy Castle 1.87.
+- Implementado `VaultKeyWrapper`: envoltura de clave de bóveda con PBKDF2 + HKDF + AES-GCM, formato versionado.
+- Pruebas unitarias (18): cifrado/descifrado, nonce aleatorio, clave incorrecta, texto manipulado, AAD incorrecto, texto vacío, misma entrada = misma clave, sal diferente = clave diferente, contraseña diferente = clave diferente, longitud de salida, longitud de sal, borrado de contraseña, round-trip de envoltura, contraseña incorrecta, contenido manipulado, versión desconocida.
+- Todas las pruebas de `core:crypto` en verde.
+- `app` compila, pruebas y lint en verde.
+- APK debug sin `INTERNET`.
 
 Pendiente:
 
-- Instalar el APK en el teléfono.
-- Abrir la app y verificar la pantalla.
-- Resolver cualquier bloqueo de depuración USB de Samsung si aparece.
-- Commit final de la fase 0.
+- Fase 2: contraseña maestra, biometría con `BiometricPrompt` + `CryptoObject`, Android Keystore, bloqueo al salir.
 
 ## Fases
 
 | Fase | Estado |
 |---|---|
-| 0. Entorno y “Hola mundo” | En curso |
-| 1. Criptografía y base de datos | Pendiente |
+| 0. Entorno y “Hola mundo” | Terminada |
+| 1. Criptografía y base de datos | Terminada |
 | 2. Contraseña maestra, biometría y bloqueo | Pendiente |
 | 3. Bóveda y sistema de diseño | Pendiente |
 | 4. TOTP y QR | Pendiente |

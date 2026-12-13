@@ -1,0 +1,11 @@
+plugins {
+    kotlin("jvm")
+}
+
+dependencies {
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
+
+    testImplementation(libs.junit)
+}
+
+

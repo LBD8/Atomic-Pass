@@ -22,3 +22,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Atomic Pass"
 include(":app")
+include(":core:crypto")
