@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Atomic Pass</string>
+    <string name="hello_title">Atomic Pass</string>
+    <string name="hello_subtitle">Entorno verificado</string>
+</resources>

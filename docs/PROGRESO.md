@@ -7,13 +7,15 @@ Estado actualizado para retomar el proyecto en otra sesión.
 ## Estado general
 
 - Plan aprobado por el usuario.
-- Documentación base creada.
-- Todavía no se ha iniciado la fase 0 de implementación.
-- Todavía no existe estructura de proyecto Android.
+- Fase 0 en curso.
+- Estructura mínima de proyecto Android creada.
+- Compilación, pruebas unitarias y lint en verde.
+- APK debug generado y verificado sin permiso `INTERNET`.
+- Pendiente: instalar y abrir la app en el teléfono, y commit final de la fase 0.
 
 ## Fase actual
 
-**Pendiente de confirmación del usuario para iniciar Fase 0.**
+**Fase 0 — Entorno y “Hola mundo”.**
 
 ## Decisiones aprobadas
 
@@ -37,18 +39,30 @@ Estado actualizado para retomar el proyecto en otra sesión.
 ## Entorno conocido
 
 - PC: CachyOS.
-- Herramientas ya presentes según el usuario:
-  - Android Studio;
-  - SDK;
-  - `adb`.
+- Herramientas disponibles:
+  - Android Studio 2026.2.2;
+  - JBR OpenJDK 25.0.4.1;
+  - SDK en `~/Android/Sdk`;
+  - `adb`;
+  - Gradle 9.6.0.
+- Android Gradle Plugin estable usado: 9.5.3.
+- SDK actual del proyecto:
+  - `compileSdk = 37`;
+  - `compileSdkMinor = 1`;
+  - `targetSdk = 36`;
+  - `minSdk = 34`.
 - Teléfono de pruebas: Samsung Galaxy A26 5G con Android 16.
+- `adb` detectó el teléfono al inicio de la fase 0, pero se desconectó antes de instalar el APK.
 
 ## Versiones verificadas en documentación oficial
 
 Verificado el 2026-12-13:
 
+- Android Gradle Plugin estable: `9.5.3`.
+- Kotlin Gradle Plugin: `2.5.0`.
 - Compose BOM: `2026.12.00`.
 - Material 3: `1.5.0`.
+- Activity Compose: `1.13.0`.
 - Navigation Compose: `2.10.2`.
 - AndroidX Hilt: `1.4.0`.
 - Room: `2.8.5`.
@@ -58,14 +72,26 @@ Verificado el 2026-12-13:
 - CameraX: `1.7.0`.
 - WorkManager: `2.12.0`.
 
-Pendiente en fase 0:
+## Estado de compilación y seguridad
 
-- versión compatible de AGP;
-- versión compatible de Kotlin;
-- versión compatible de KSP;
-- JDK necesario;
-- build-tools;
-- verificación conjunta de dependencias.
+- `assembleDebug`: correcto.
+- `testDebugUnitTest`: correcto.
+- `lintDebug`: correcto.
+- APK debug generado.
+- Permisos del APK debug:
+  - sin `INTERNET`;
+  - solo aparece el permiso interno generado por AndroidX para receptores dinámicos no exportados.
+- `allowBackup=false`.
+- Reglas de extracción de datos añadidas para bloquear copia en la nube y transferencia entre dispositivos.
+
+## Pendientes de la fase 0
+
+1. Conectar el teléfono al PC.
+2. Si aparece el aviso de depuración USB, autorizarlo.
+3. Si Samsung “Bloqueador automático” bloquea la conexión USB, activar temporalmente la excepción necesaria y volver a activar la protección.
+4. Instalar `app/build/outputs/apk/debug/app-debug.apk`.
+5. Abrir la app y verificar la pantalla.
+6. Confirmar la fase 0.
 
 ## Historial
 
@@ -80,15 +106,47 @@ Hecho:
   - `docs/SEGURIDAD.md`;
   - `docs/PROGRESO.md`.
 
-Siguiente paso:
+### 2026-12-13 — Fase 0 en curso
 
-- Iniciar Fase 0 tras confirmación del usuario.
+Hecho:
+
+- Verificado entorno:
+  - Android Studio y JBR disponibles;
+  - SDK disponible en `~/Android/Sdk`;
+  - `adb` disponible;
+  - Gradle 9.6.0 disponible.
+- Creada estructura mínima:
+  - `app`;
+  - Compose;
+  - Material 3;
+  - tema claro/oscuro básico;
+  - pantalla “Hola mundo”;
+  - test unitario mínimo.
+- Adaptado a AGP 9:
+  - eliminado `org.jetbrains.kotlin.android`;
+  - activado Kotlin integrado de AGP;
+  - eliminado `kotlinOptions`.
+- Configurado `compileSdk = 37` con `compileSdkMinor = 1`.
+- Mantenido `targetSdk = 36` y `minSdk = 34`.
+- Añadidas reglas de extracción de datos para bloquear copia en la nube y transferencia entre dispositivos.
+- `assembleDebug`, `testDebugUnitTest` y `lintDebug` en verde.
+- APK debug generado.
+- Inspección de permisos del APK:
+  - sin `INTERNET`;
+  - solo aparece el permiso interno generado por AndroidX para receptores dinámicos no exportados.
+
+Pendiente:
+
+- Instalar el APK en el teléfono.
+- Abrir la app y verificar la pantalla.
+- Resolver cualquier bloqueo de depuración USB de Samsung si aparece.
+- Commit final de la fase 0.
 
 ## Fases
 
 | Fase | Estado |
 |---|---|
-| 0. Entorno y “Hola mundo” | Pendiente de inicio |
+| 0. Entorno y “Hola mundo” | En curso |
 | 1. Criptografía y base de datos | Pendiente |
 | 2. Contraseña maestra, biometría y bloqueo | Pendiente |
 | 3. Bóveda y sistema de diseño | Pendiente |
