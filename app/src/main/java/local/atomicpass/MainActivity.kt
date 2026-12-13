@@ -2,25 +2,45 @@ package local.atomicpass
 
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.ViewModelProvider
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import local.atomicpass.di.VaultDiContainer
 import local.atomicpass.security.VaultManager
 import local.atomicpass.ui.theme.AtomicPassTheme
+import local.atomicpass.ui.vault.VaultViewModel
+import local.atomicpass.ui.vault.screens.TrashScreen
+import local.atomicpass.ui.vault.screens.VaultItemDetailScreen
+import local.atomicpass.ui.vault.screens.VaultItemEditorScreen
+import local.atomicpass.ui.vault.screens.VaultListScreen
 import local.atomicpass.ui.unlock.UnlockScreen
+
+object VaultScreen {
+    const val LIST = "vault_list"
+    const val DETAIL = "vault_detail/{itemId}"
+    const val EDITOR = "vault_editor?itemId={itemId}"
+    const val TRASH = "vault_trash"
+
+    fun detail(itemId: String): String = "vault_detail/$itemId"
+
+    fun editor(itemId: String?): String =
+        if (itemId != null) "vault_editor?itemId=$itemId" else "vault_editor"
+}
 
 /**
  * Actividad principal de Atomic Pass.
@@ -30,6 +50,9 @@ import local.atomicpass.ui.unlock.UnlockScreen
  */
 class MainActivity : FragmentActivity() {
 
+    private lateinit var vaultManager: VaultManager
+    private lateinit var vaultViewModel: VaultViewModel
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -37,7 +60,20 @@ class MainActivity : FragmentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
 
         // Inicializar el gestor de la bóveda
-        VaultManager.initialize(this, "default-vault")
+        vaultManager = VaultManager
+        vaultManager.initialize(this, "default-vault")
+
+        // Crear ViewModel con inyección manual de dependencias
+        vaultViewModel = ViewModelProvider(
+            this,
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
+                    val viewModel = VaultDiContainer.getViewModel(this@MainActivity, vaultManager)
+                    return viewModel as T
+                }
+            }
+        )[VaultViewModel::class.java]
 
         setContent {
             AtomicPassTheme {
@@ -45,7 +81,7 @@ class MainActivity : FragmentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    UnlockScreenContainer()
+                    NavigationGraph()
                 }
             }
         }
@@ -54,58 +90,112 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         // Al volver a la app, verificar si la bóveda debe bloquearse por inactividad
-        VaultManager.lock()
+        vaultManager.lock()
     }
-}
 
-@Composable
-private fun UnlockScreenContainer() {
-    val vaultManager = VaultManager
+    @Composable
+    private fun NavigationGraph() {
+        val navController = rememberNavController()
+        val uiState by vaultViewModel.uiState.collectAsState()
 
-    if (vaultManager.isUnlocked()) {
-        // TODO: Mostrar pantalla principal de la bóveda (fase 3)
-        MainScreen()
-    } else {
-        UnlockScreen(
-            onUnlocked = {
-                // El usuario se autenticó correctamente
+        // Cargar datos cuando se navegue a la lista
+        navController.addOnDestinationChangedListener { _, to, _ ->
+            if (to.route == VaultScreen.LIST) {
+                vaultViewModel.loadItems()
+                vaultViewModel.loadFolders()
             }
-        )
-    }
-}
+        }
 
-@Composable
-private fun MainScreen() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = stringResource(R.string.app_name),
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-        Text(
-            text = stringResource(R.string.unlock_success),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(top = 8.dp)
-        )
-    }
-}
+        NavHost(navController = navController, startDestination = VaultScreen.LIST) {
+            composable(VaultScreen.LIST) {
+                VaultListScreen(
+                    viewModel = vaultViewModel,
+                    onItemClick = { itemId ->
+                        navController.navigate(VaultScreen.detail(itemId))
+                    },
+                    onCreate = {
+                        navController.navigate(VaultScreen.editor(itemId = null))
+                    },
+                    onOpenTrash = {
+                        navController.navigate(VaultScreen.TRASH)
+                    }
+                )
+            }
+            composable(VaultScreen.DETAIL) { entry ->
+                val itemId = entry.arguments?.getString("itemId") ?: ""
+                val item = uiState.items.find { it.id == itemId }
+                if (item != null) {
+                    VaultItemDetailScreen(
+                        item = item,
+                        onEdit = {
+                            navController.navigate(VaultScreen.editor(itemId))
+                        },
+                        onToggleFavorite = { newFavorite ->
+                            vaultViewModel.toggleFavorite(itemId, newFavorite)
+                        },
+                        onMoveToTrash = {
+                            vaultViewModel.delete(itemId)
+                            navController.popBackStack()
+                        },
+                        onBack = {
+                            navController.popBackStack()
+                        }
+                    )
+                } else {
+                    Text(text = stringResource(R.string.error_item_not_found))
+                }
+            }
+            composable(
+                VaultScreen.EDITOR,
+                arguments = listOf(
+                    navArgument("itemId") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    }
+                )
+            ) { entry ->
+                val itemId = entry.arguments?.getString("itemId")
+                val itemToEdit = itemId?.let { id -> uiState.items.find { it.id == id } }
+                VaultItemEditorScreen(
+                    folders = uiState.folders,
+                    onSave = { item ->
+                        vaultViewModel.save(item)
+                        navController.popBackStack()
+                    },
+                    onCancel = {
+                        navController.popBackStack()
+                    },
+                    initialItem = itemToEdit
+                )
+            }
+            composable(VaultScreen.TRASH) {
+                TrashScreen(
+                    viewModel = vaultViewModel,
+                    onBack = {
+                        navController.popBackStack()
+                    }
+                )
+            }
+            composable("unlock") {
+                UnlockScreen(
+                    onUnlocked = {
+                        navController.navigate(VaultScreen.LIST) {
+                            popUpTo(VaultScreen.LIST) { inclusive = true }
+                        }
+                    }
+                )
+            }
+        }
 
-@Preview(showBackground = true)
-@Composable
-private fun MainScreenPreview() {
-    AtomicPassTheme {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
-        ) {
-            MainScreen()
+        // Si la bóveda está bloqueada, mostrar pantalla de desbloqueo
+        val isUnlocked = vaultManager.isUnlocked()
+        if (!isUnlocked) {
+            LaunchedEffect(Unit) {
+                navController.navigate("unlock") {
+                    popUpTo(VaultScreen.LIST) { inclusive = true }
+                }
+            }
         }
     }
 }

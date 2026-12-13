@@ -9,14 +9,74 @@ Estado actualizado para retomar el proyecto en otra sesión.
 - Plan aprobado por el usuario.
 - Fase 0 terminada y confirmada.
 - Fase 1 terminada y confirmada.
-- Fase 2 completada (código, pruebas, compilación, lint).
-- Pendiente: instalar en el teléfono y commit final de la fase 2.
+- Fase 2 terminada y confirmada.
+- Fase 3: código completo, compilación, pruebas y lint en verde.
+- Pendiente: instalar en el teléfono, prueba del usuario y commit de cierre de la fase 3.
 
 ## Fase actual
 
-**Fase 2 — Contraseña maestra, biometría y bloqueo.**
+**Fase 3 — Bóveda y sistema de diseño.**
 
-## Estado de las fases previas
+### Fase 3 — Bóveda y sistema de diseño (código completo)
+
+**Creado en esta sesión:**
+
+- Resolución del bloqueo de iconos:
+  - `androidx.compose.material:material-icons-extended:1.7.8` (verificado en los metadatos oficiales de Google Maven; es la última versión publicada de este artefacto, que quedó congelada por Google).
+  - Las coordenadas `androidx.compose.material3:material-icons-extended` no existen (probado y descartado).
+  - Uso correcto de iconos: `Icons.AutoMirrored.Filled.ArrowBack`, `Icons.Filled.Add`, etc. (la referencia `androidx.compose.material.icons.filled.ArrowBack` como expresión no compila).
+- Pantalla de lista (`VaultListScreen`):
+  - Búsqueda instantánea (título, dominio y usuario).
+  - Filtros: Todos, Favoritos y chips por carpeta.
+  - FAB de creación; acciones de nueva carpeta (diálogo) y acceso a papelera.
+  - Estrella de favorito por elemento.
+- Pantalla de detalle (`VaultItemDetailScreen`):
+  - Revelación controlada: contraseña oculta por defecto (máscara) y visible bajo demanda.
+  - Alternar favorito y enviar a la papelera.
+- Pantalla de editor (`VaultItemEditorScreen`):
+  - Título, dominio, usuario, contraseña (oculta por defecto con botón de visibilidad) y carpeta.
+  - Edición conserva id, carpeta, favorito y fecha de creación; guarda con upsert.
+  - Botón de guardado deshabilitado si el título está vacío.
+- Papelera (`TrashScreen`):
+  - Restaurar elemento.
+  - Eliminar definitivamente con diálogo de confirmación (advertencia de acción irreversible).
+- Carpetas:
+  - Crear carpeta desde la lista; asignar carpeta en el editor; filtrar por carpeta.
+- ViewModel y casos de uso:
+  - Nuevos: `GetTrashedItemsUseCase`, `SetTrashedUseCase`, `GetFoldersUseCase`, `SaveFolderUseCase`.
+  - `VaultUiState` ampliado (papelera, carpetas, búsqueda); el estado se observa con `collectAsState`.
+- Repositorio (`VaultRepositoryImpl`):
+  - `saveItem` ahora es upsert (`CONFLICT_REPLACE`) para que editar no duplique.
+  - Corregidos todos los `getColumnIndex` → `getColumnIndexOrThrow` (lint `Range`, 10 errores resueltos).
+  - Búsqueda por título, dominio y usuario.
+- Navegación (`MainActivity`):
+  - Rutas con argumentos declarados (`vault_detail/{itemId}`, `vault_editor?itemId={itemId}`) para que editar precargue el elemento.
+  - `StateFlow` observado en composición (lint `StateFlowValueCalledInComposition`, 2 errores resueltos).
+  - `@Suppress("UNCHECKED_CAST")` en la fábrica manual del ViewModel.
+- Textos visibles movidos a `res/values/strings.xml` (regla 13).
+
+**Estado de compilación y seguridad:**
+
+- `:app:assembleDebug`: correcto.
+- `:app:testDebugUnitTest`: correcto.
+- `:core:crypto:test`: correcto (18 pruebas).
+- `:app:lintDebug`: correcto, sin errores bloqueantes.
+- APK debug sin permiso `INTERNET` (verificado con `aapt2 dump permissions`).
+- Permisos del APK: `USE_BIOMETRIC`, `USE_FINGERPRINT` y el permiso de firma autogenerado por el SDK.
+
+**Decisiones técnicas de la sesión:**
+
+- `material-icons-extended` 1.7.8 es estable pero está congelado por Google (el plan menciona Material Symbols como dirección visual). Para fases futuras de iconografía se evaluará Material Symbols; por ahora 1.7.8 cubre la fase.
+- Advertencias de deprecación conocidas y pospuestas a la fase 9 (pulido): `VisualTransformation`/`PasswordVisualTransformation` → nueva API `SecureTextField` de Material 3.
+- Notas, URLs y campos personalizados: requieren un formato de payload versionado (Kotlin Serialization está previsto en la matriz). Pendiente de decidir si se añade dentro de la fase 3 o como paso siguiente antes de la fase 4.
+
+**Pendiente:**
+
+- Instalar el APK en el teléfono y probar la fase 3.
+- Confirmación del usuario.
+- Commit de cierre (ya preparado como `fase(3)` tras la confirmación).
+
+## Fases anteriores
 
 ### Fase 0 — Entorno y “Hola mundo” — Terminada
 
@@ -28,42 +88,18 @@ Estado actualizado para retomar el proyecto en otra sesión.
 
 - Módulo `core:crypto` creado (Kotlin puro, sin Android).
 - AES-256-GCM, HKDF-SHA-256, PBKDF2WithHmacSHA256 (210k iteraciones), VaultKeyWrapper.
-- 18 pruebas unitarias en verde (cifrado/descifrado, clave incorrecta, texto manipulado, AAD incorrecto, texto vacío, misma entrada = misma clave, sal diferente = clave diferente, contraseña diferente = clave diferente, longitud de salida, longitud de sal, borrado de contraseña, round-trip de envoltura, contraseña incorrecta, contenido manipulado, versión desconocida).
+- 18 pruebas unitarias en verde.
 - Nota: Argon2id es el objetivo final; PBKDF2 es el paso intermedio funcional por compatibilidad con Bouncy Castle 1.87.
 
-### Fase 2 — Contraseña maestra, biometría y bloqueo — Completada (código)
-
-**Código creado:**
+### Fase 2 — Contraseña maestra, biometría y bloqueo — Terminada
 
 - `AtomicPassApplication.kt` — carga `libsqlcipher` al iniciar el proceso.
-- `db/VaultDatabaseHelper.kt` — base de datos SQLCipher con clave binaria derivada de la bóveda. Solo metadatos consultables (título, dominio, carpeta, favorito, estado).
-- `security/KeystoreHelper.kt` — clave AES-256-GCM en Android Keystore con `BIOMETRIC_STRONG`, autenticación en cada uso, invalidación al cambiar huellas, StrongBox si disponible.
-- `security/VaultManager.kt` — gestor principal: estado bloqueado/desbloqueado, creación de bóveda, desbloqueo con contraseña maestra, desbloqueo con biometría, cambio de contraseña, bloqueo automático por inactividad (5 min), cierre de base de datos al bloquear.
-- `ui/unlock/UnlockScreen.kt` — pantalla de desbloqueo en Compose con botón de biometría y campo de contraseña maestra.
-- `MainActivity.kt` — extiende `FragmentActivity`, `FLAG_SECURE` en ventana, inicializa `VaultManager`, muestra pantalla de desbloqueo si está bloqueada.
-
-**Dependencias agregadas:**
-- SQLCipher para Android 4.21.0
-- AndroidX Biometric 1.4.0
-- AndroidX DataStore Preferences 1.1.1
-- `core:crypto` como dependencia del módulo `app`
-
-**Estado de compilación y seguridad:**
-
-- `:app:assembleDebug`: correcto.
-- `:app:testDebugUnitTest`: correcto.
-- `:app:lintDebug`: correcto.
-- `:core:crypto:test`: correcto.
-- APK debug sin permiso `INTERNET`.
-- Permisos del APK: `USE_BIOMETRIC`, `USE_FINGERPRINT` (solo los necesarios para biometría).
-- `allowBackup=false`.
-- `FLAG_SECURE` en todas las pantallas.
-
-**Pendiente:**
-
-- Instalar el APK en el teléfono.
-- Abrir la app y verificar la pantalla de desbloqueo.
-- Commit final de la fase 2.
+- `db/VaultDatabaseHelper.kt` — base de datos SQLCipher con clave binaria derivada de la bóveda.
+- `security/KeystoreHelper.kt` — clave AES-256-GCM en Android Keystore con `BIOMETRIC_STRONG`.
+- `security/VaultManager.kt` — desbloqueo con contraseña y biometría, bloqueo por inactividad (5 min).
+- `ui/unlock/UnlockScreen.kt` — pantalla de desbloqueo en Compose.
+- `MainActivity.kt` — `FLAG_SECURE`, bloqueo al salir (inmediato vía `onResume`).
+- Probado en el teléfono y confirmado por el usuario.
 
 ## Decisiones aprobadas
 
@@ -105,6 +141,7 @@ Verificado el 2026-12-13:
 - Kotlin Gradle Plugin: `2.5.0`.
 - Compose BOM: `2026.12.00`.
 - Material 3: `1.5.0`.
+- Material Icons Extended: `1.7.8` (metadatos oficiales de Google Maven; artefacto congelado).
 - Activity Compose: `1.13.0`.
 - Room: `2.8.5` (no usado aún; pendiente de fase posterior).
 - SQLCipher para Android: `4.21.0`, Community.
@@ -128,9 +165,13 @@ Entorno verificado, estructura mínima creada, APK instalado y abierto en el tel
 
 Módulo `core:crypto` con AES-GCM, HKDF, PBKDF2, VaultKeyWrapper. 18 pruebas unitarias en verde.
 
-### 2026-12-13 — Fase 2 completada (código)
+### 2026-12-13 — Fase 2 terminada
 
-Criptaografía integrada con base de datos SQLCipher, Android Keystore con biometría, pantalla de desbloqueo en Compose, `FLAG_SECURE`, bloqueo al salir y por inactividad.
+Criptografía integrada con base de datos SQLCipher, Android Keystore con biometría, pantalla de desbloqueo en Compose, `FLAG_SECURE`, bloqueo al salir y por inactividad. Probado en el teléfono.
+
+### 2026-12-13 — Fase 3 (código completo)
+
+Bóveda CRUD con búsqueda instantánea, favoritos, carpetas, papelera con restaurar y borrado definitivo, revelación controlada de contraseñas. Resuelto el bloqueo de iconos (`material-icons-extended` 1.7.8). Compilación, pruebas y lint en verde; APK sin `INTERNET`.
 
 ## Fases
 
@@ -138,8 +179,8 @@ Criptaografía integrada con base de datos SQLCipher, Android Keystore con biome
 |---|---|
 | 0. Entorno y “Hola mundo” | Terminada |
 | 1. Criptografía y base de datos | Terminada |
-| 2. Contraseña maestra, biometría y bloqueo | Completada (código) |
-| 3. Bóveda y sistema de diseño | Pendiente |
+| 2. Contraseña maestra, biometría y bloqueo | Terminada |
+| 3. Bóveda y sistema de diseño | En curso — código completo, pendiente de prueba en el teléfono |
 | 4. TOTP y QR | Pendiente |
 | 5. Generador | Pendiente |
 | 6. Respaldo y restauración | Pendiente |

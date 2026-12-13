@@ -38,6 +38,8 @@ android {
 dependencies {
     implementation(project(":core:crypto"))
     implementation(platform(libs.androidx.compose.bom))
+    implementation("androidx.navigation:navigation-compose:${libs.versions.navigation.get()}")
+    implementation(libs.material.icons.extended)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)

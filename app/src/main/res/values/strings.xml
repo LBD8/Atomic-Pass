@@ -18,4 +18,42 @@
     <string name="create_vault_button">Crear bóveda</string>
     <string name="warning_no_recovery">Si olvidas esta contraseña, no hay forma de recuperar tus datos.</string>
     <string name="unlock_success">Bóveda desbloqueada</string>
+
+    <!-- Fase 3: bóveda -->
+    <string name="vault_title">Bóveda</string>
+    <string name="search_hint">Buscar</string>
+    <string name="filter_all">Todos</string>
+    <string name="filter_favorites">Favoritos</string>
+    <string name="trash_title">Papelera</string>
+    <string name="trash_empty">La papelera está vacía</string>
+    <string name="action_back">Atrás</string>
+    <string name="action_create_item">Crear elemento</string>
+    <string name="action_edit">Editar</string>
+    <string name="action_restore">Restaurar</string>
+    <string name="action_move_to_trash">Enviar a la papelera</string>
+    <string name="action_delete_permanently">Eliminar definitivamente</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_create">Crear</string>
+    <string name="action_add_folder">Nueva carpeta</string>
+    <string name="action_favorite">Marcar como favorito</string>
+    <string name="action_unfavorite">Quitar de favoritos</string>
+    <string name="action_show_password">Mostrar contraseña</string>
+    <string name="action_hide_password">Ocultar contraseña</string>
+    <string name="action_select_folder">Elegir carpeta</string>
+    <string name="dialog_folder_name">Nombre de la carpeta</string>
+    <string name="confirm_delete_title">Eliminar definitivamente</string>
+    <string name="confirm_delete_message">Se eliminará «%1$s» para siempre. Esta acción no se puede deshacer.</string>
+    <string name="editor_new_title">Nuevo elemento</string>
+    <string name="editor_edit_title">Editar elemento</string>
+    <string name="editor_save_changes">Guardar cambios</string>
+    <string name="label_title">Título</string>
+    <string name="label_domain_optional">Dominio (opcional)</string>
+    <string name="label_username_optional">Usuario (opcional)</string>
+    <string name="label_password">Contraseña</string>
+    <string name="editor_folder">Carpeta</string>
+    <string name="editor_no_folder">Sin carpeta</string>
+    <string name="error_item_not_found">Elemento no encontrado</string>
+    <string name="empty_domain">Sin dominio</string>
+    <string name="empty_username">Sin usuario</string>
+    <string name="password_mask" translatable="false">••••••••</string>
 </resources>
