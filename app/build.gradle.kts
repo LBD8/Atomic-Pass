@@ -36,11 +36,22 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:crypto"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.tooling.preview)
+
+    // DataStore (ajustes no secretos)
+    implementation(libs.androidx.datastore.preferences)
+
+    // Biometría
+    implementation(libs.androidx.biometric)
+
+    // SQLCipher para Android (base de datos cifrada)
+    implementation("net.zetetic:sqlcipher-android:${libs.versions.sqlcipher.get()}")
+    implementation("androidx.sqlite:sqlite-android:${libs.versions.sqliteAndroid.get()}")
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 

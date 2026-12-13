@@ -4,6 +4,11 @@ kotlin = "2.5.0"
 activityCompose = "1.13.0"
 composeBom = "2026.12.00"
 junit = "4.13.2"
+sqlcipher = "4.21.0"
+sqliteAndroid = "2.7.0"
+biometric = "1.4.0"
+datastore = "1.1.1"
+navigation = "2.10.2"
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
@@ -17,4 +22,6 @@ androidx-compose-material3 = { group = "androidx.compose.material3", name = "mat
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
+androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
+androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }

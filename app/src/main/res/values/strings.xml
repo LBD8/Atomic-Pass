@@ -2,4 +2,20 @@
     <string name="app_name">Atomic Pass</string>
     <string name="hello_title">Atomic Pass</string>
     <string name="hello_subtitle">Entorno verificado</string>
+    <string name="unlock_title">Desbloquear bóveda</string>
+    <string name="unlock_subtitle">Autentica para acceder a tus contraseñas</string>
+    <string name="unlock_biometric">Usar huella dactilar</string>
+    <string name="unlock_password">Usar contraseña maestra</string>
+    <string name="label_master_password">Contraseña maestra</string>
+    <string name="placeholder_enter_password">Escribe tu contraseña maestra</string>
+    <string name="error_invalid_password">Contraseña incorrecta</string>
+    <string name="error_biometric_failed">Autenticación biométrica fallida</string>
+    <string name="error_biometric_decrypt">No se pudo descifrar la bóveda</string>
+    <string name="create_vault_title">Crear bóveda</string>
+    <string name="create_vault_subtitle">Elige una contraseña maestra</string>
+    <string name="label_confirm_password">Confirmar contraseña</string>
+    <string name="placeholder_confirm_password">Repite la contraseña</string>
+    <string name="create_vault_button">Crear bóveda</string>
+    <string name="warning_no_recovery">Si olvidas esta contraseña, no hay forma de recuperar tus datos.</string>
+    <string name="unlock_success">Bóveda desbloqueada</string>
 </resources>
