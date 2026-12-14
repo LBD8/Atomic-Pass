@@ -3,6 +3,11 @@ package local.atomicpass
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -106,7 +111,19 @@ class MainActivity : FragmentActivity() {
             }
         }
 
-        NavHost(navController = navController, startDestination = VaultScreen.LIST) {
+        // Transiciones sobrias: aparición suave al entrar, salida rápida.
+        NavHost(
+            navController = navController,
+            startDestination = VaultScreen.LIST,
+            enterTransition = {
+                fadeIn(tween(200)) + slideInVertically(tween(200)) { it / 24 }
+            },
+            exitTransition = { fadeOut(tween(150)) },
+            popEnterTransition = { fadeIn(tween(200)) },
+            popExitTransition = {
+                fadeOut(tween(150)) + slideOutVertically(tween(200)) { it / 24 }
+            }
+        ) {
             composable(VaultScreen.LIST) {
                 VaultListScreen(
                     viewModel = vaultViewModel,

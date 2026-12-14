@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import local.atomicpass.domain.model.Folder
 import local.atomicpass.domain.model.VaultItem
 import local.atomicpass.domain.model.VaultItemSearchResult
+import local.atomicpass.domain.usecase.DeleteFolderUseCase
 import local.atomicpass.domain.usecase.DeleteVaultItemUseCase
 import local.atomicpass.domain.usecase.GetFoldersUseCase
 import local.atomicpass.domain.usecase.GetTrashedItemsUseCase
@@ -40,7 +41,8 @@ class VaultViewModel(
     private val getTrashed: GetTrashedItemsUseCase,
     private val setTrashed: SetTrashedUseCase,
     private val getFolders: GetFoldersUseCase,
-    private val saveFolder: SaveFolderUseCase
+    private val saveFolder: SaveFolderUseCase,
+    private val deleteFolderUseCase: DeleteFolderUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(VaultUiState())
@@ -87,6 +89,18 @@ class VaultViewModel(
                 loadFolders()
             } catch (e: Exception) {
                 _uiState.update { it.copy(error = e.message ?: "Error al crear carpeta") }
+            }
+        }
+    }
+
+    fun deleteFolder(id: String) {
+        viewModelScope.launch {
+            try {
+                deleteFolderUseCase(id)
+                loadFolders()
+                loadItems()
+            } catch (e: Exception) {
+                _uiState.update { it.copy(error = e.message ?: "Error al eliminar carpeta") }
             }
         }
     }

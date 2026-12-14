@@ -3,6 +3,7 @@ package local.atomicpass.di
 import android.content.Context
 import local.atomicpass.data.repository.VaultRepositoryImpl
 import local.atomicpass.domain.repository.VaultRepository
+import local.atomicpass.domain.usecase.DeleteFolderUseCase
 import local.atomicpass.domain.usecase.DeleteVaultItemUseCase
 import local.atomicpass.domain.usecase.GetFoldersUseCase
 import local.atomicpass.domain.usecase.GetTrashedItemsUseCase
@@ -41,7 +42,8 @@ object VaultDiContainer {
             getTrashed = GetTrashedItemsUseCase(repo),
             setTrashed = SetTrashedUseCase(repo),
             getFolders = GetFoldersUseCase(repo),
-            saveFolder = SaveFolderUseCase(repo)
+            saveFolder = SaveFolderUseCase(repo),
+            deleteFolderUseCase = DeleteFolderUseCase(repo)
         )
     }
 }

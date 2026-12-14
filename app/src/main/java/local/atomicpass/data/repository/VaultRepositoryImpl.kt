@@ -266,7 +266,18 @@ class VaultRepositoryImpl private constructor(
     override suspend fun deleteFolder(id: String) {
         withContext(Dispatchers.IO) {
             val db = writableDb()
-            db.delete("folders", "id = ?", arrayOf(id))
+            // Transaccional: los elementos de la carpeta quedan sin carpeta.
+            db.beginTransaction()
+            try {
+                db.execSQL(
+                    "UPDATE vault_items SET folder_id = NULL WHERE folder_id = ?",
+                    arrayOf<Any?>(id)
+                )
+                db.delete("folders", "id = ?", arrayOf<String?>(id))
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
         }
     }
 

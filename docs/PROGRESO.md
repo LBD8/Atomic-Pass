@@ -77,6 +77,16 @@ Estado actualizado para retomar el proyecto en otra sesión.
 - Confirmación del usuario.
 - Commit de cierre (ya preparado como `fase(3)` tras la confirmación).
 
+## Ajustes tras la primera prueba de la fase 3 (usuario en el teléfono)
+
+Resultado de la prueba del usuario: creación de bóveda ✔, reingreso con contraseña y huella ✔, creación de carpetas ✔. Corregido/añadido a partir de sus observaciones:
+
+1. **Editor sin botón de guardar visible** (bug de layout): la columna de campos usaba `fillMaxSize()` y empujaba los botones fuera de la pantalla. Ahora la columna de campos usa `weight(1f)` con scroll vertical y Guardar/Cancelar quedan fijos abajo.
+2. **Eliminación de carpetas**: el diálogo "Carpetas" permite crear y eliminar; la eliminación es transaccional y deja los elementos de la carpeta sin carpeta (`folder_id = NULL`). Nuevo `DeleteFolderUseCase`.
+3. **Diseño "Atómica" completado**: paleta con contenedores coherentes en claro y oscuro (grafito profundo + cian/violeta; `primaryContainer`, `surfaceVariant`, `outline`, `error`).
+4. **Transiciones de navegación sobrias**: fade + deslizamiento sutil en entrada/salida.
+5. **Estado vacío de la bóveda**: mensaje guía cuando no hay elementos.
+
 ## Corrección crítica de la fase 2 (detectada al probar la fase 3)
 
 El usuario no podía entrar a la app: nunca se pidió crear una contraseña. Causas encontradas y corregidas:
@@ -201,6 +211,10 @@ Bóveda CRUD con búsqueda instantánea, favoritos, carpetas, papelera con resta
 ### 2026-12-13 — Corrección crítica de la fase 2
 
 Creación de bóveda en el primer arranque, biometría con CryptoObject, SQLCipher real vía SupportOpenHelperFactory, cierre real de base de datos al bloquear y regreso automático al desbloqueo. El usuario quedó bloqueado al no existir flujo de creación; corregido de raíz sin debilitar seguridad.
+
+### 2026-12-13 — Ajustes tras primera prueba de fase 3
+
+Botón de guardar visible en el editor (layout con scroll), gestión de carpetas con eliminación transaccional, paleta Atómica completa en claro/oscuro, transiciones de navegación y estado vacío de la bóveda. Usuario confirmó: creación de bóveda, reingreso con contraseña y huella, y creación de carpetas.
 
 ## Fases
 

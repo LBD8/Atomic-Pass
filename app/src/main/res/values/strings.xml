@@ -39,6 +39,11 @@
     <string name="action_cancel">Cancelar</string>
     <string name="action_create">Crear</string>
     <string name="action_add_folder">Nueva carpeta</string>
+    <string name="folders_title">Carpetas</string>
+    <string name="folders_empty">Aún no hay carpetas</string>
+    <string name="action_delete_folder">Eliminar carpeta</string>
+    <string name="action_done">Listo</string>
+    <string name="empty_vault">Tu bóveda está vacía. Toca + para crear tu primer elemento.</string>
     <string name="action_favorite">Marcar como favorito</string>
     <string name="action_unfavorite">Quitar de favoritos</string>
     <string name="action_show_password">Mostrar contraseña</string>

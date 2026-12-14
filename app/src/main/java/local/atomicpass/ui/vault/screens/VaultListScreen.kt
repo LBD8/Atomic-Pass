@@ -2,12 +2,14 @@ package local.atomicpass.ui.vault.screens
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -44,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import local.atomicpass.R
+import local.atomicpass.domain.model.Folder
 import local.atomicpass.domain.model.VaultItem
 import local.atomicpass.ui.vault.VaultViewModel
 
@@ -192,19 +195,35 @@ fun VaultListScreen(
                     )
                 }
 
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(displayItems, key = { it.id }) { item ->
-                        VaultListItem(
-                            item = item,
-                            onToggleFavorite = {
-                                viewModel.toggleFavorite(item.id, !item.isFavorite)
-                            },
-                            onClick = { onItemClick(item.id) }
+                if (displayItems.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(32.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.empty_vault),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
                         )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(displayItems, key = { it.id }) { item ->
+                            VaultListItem(
+                                item = item,
+                                onToggleFavorite = {
+                                    viewModel.toggleFavorite(item.id, !item.isFavorite)
+                                },
+                                onClick = { onItemClick(item.id) }
+                            )
+                        }
                     }
                 }
             }
@@ -212,44 +231,73 @@ fun VaultListScreen(
     }
 
     if (showFolderDialog) {
-        NewFolderDialog(
-            onConfirm = { name ->
-                viewModel.addFolder(name)
-                showFolderDialog = false
-            },
+        FolderManagerDialog(
+            folders = uiState.folders,
+            onCreate = { name -> viewModel.addFolder(name) },
+            onDelete = { folder -> viewModel.deleteFolder(folder.id) },
             onDismiss = { showFolderDialog = false }
         )
     }
 }
 
 @Composable
-private fun NewFolderDialog(
-    onConfirm: (String) -> Unit,
+private fun FolderManagerDialog(
+    folders: List<Folder>,
+    onCreate: (String) -> Unit,
+    onDelete: (Folder) -> Unit,
     onDismiss: () -> Unit
 ) {
     var name by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.action_add_folder)) },
+        title = { Text(stringResource(R.string.folders_title)) },
         text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text(stringResource(R.string.dialog_folder_name)) },
-                singleLine = true
-            )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(name) },
-                enabled = name.isNotBlank()
-            ) {
-                Text(stringResource(R.string.action_create))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(R.string.dialog_folder_name)) },
+                    singleLine = true
+                )
+                TextButton(
+                    onClick = {
+                        onCreate(name)
+                        name = ""
+                    },
+                    enabled = name.isNotBlank()
+                ) {
+                    Text(stringResource(R.string.action_create))
+                }
+                if (folders.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.folders_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                folders.forEach { folder ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = folder.name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(onClick = { onDelete(folder) }) {
+                            Icon(
+                                imageVector = Icons.Filled.Delete,
+                                contentDescription = stringResource(R.string.action_delete_folder)
+                            )
+                        }
+                    }
+                }
             }
         },
-        dismissButton = {
+        confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
+                Text(stringResource(R.string.action_done))
             }
         }
     )
