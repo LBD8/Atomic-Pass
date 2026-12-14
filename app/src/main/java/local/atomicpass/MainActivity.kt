@@ -181,19 +181,20 @@ class MainActivity : FragmentActivity() {
                 UnlockScreen(
                     onUnlocked = {
                         navController.navigate(VaultScreen.LIST) {
-                            popUpTo(VaultScreen.LIST) { inclusive = true }
+                            popUpTo(navController.graph.id) { inclusive = true }
                         }
                     }
                 )
             }
         }
 
-        // Si la bóveda está bloqueada, mostrar pantalla de desbloqueo
-        val isUnlocked = vaultManager.isUnlocked()
-        if (!isUnlocked) {
+        // Si la bóveda está bloqueada (o sin crear), volver al desbloqueo.
+        // El estado se observa: al bloquearse en onResume, la UI regresa sola.
+        val unlocked by vaultManager.unlockState.collectAsState()
+        if (!unlocked) {
             LaunchedEffect(Unit) {
                 navController.navigate("unlock") {
-                    popUpTo(VaultScreen.LIST) { inclusive = true }
+                    popUpTo(navController.graph.id) { inclusive = true }
                 }
             }
         }

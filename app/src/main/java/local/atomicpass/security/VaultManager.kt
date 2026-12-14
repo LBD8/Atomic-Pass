@@ -2,11 +2,13 @@ package local.atomicpass.security
 
 import android.content.Context
 import android.util.Base64
-import local.atomicpass.crypto.AesGcm
+import javax.crypto.Cipher
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import local.atomicpass.crypto.FormatVersion
-import local.atomicpass.crypto.Hkdf
 import local.atomicpass.crypto.Kdf
-import local.atomicpass.crypto.KdfParams
+import local.atomicpass.crypto.WrappedVaultKey
 import local.atomicpass.crypto.unwrapVaultKeyWithPassword
 import local.atomicpass.crypto.wrapVaultKeyWithPassword
 import local.atomicpass.db.VaultDatabaseHelper
@@ -18,13 +20,15 @@ import java.util.concurrent.TimeUnit
  *
  * Coordina:
  * - La clave de bóveda (VK) en memoria
+ * - La creación de la bóveda en el primer arranque
  * - El desbloqueo con contraseña maestra (Argon2id/PBKDF2)
- * - El desbloqueo con biometría (Android Keystore)
+ * - El desbloqueo con biometría (Android Keystore + CryptoObject)
  * - El acceso a la base de datos SQLCipher
  * - El bloqueo automático al salir o por inactividad
  *
  * Nunca guarda la contraseña maestra ni la clave de bóveda en disco.
- * Cuando la app se bloquea, la VK se elimina de memoria.
+ * Cuando la app se bloquea, la VK se elimina de memoria y la base de
+ * datos se cierra.
  */
 object VaultManager {
 
@@ -36,16 +40,26 @@ object VaultManager {
     private var vaultKey: ByteArray? = null
 
     @Volatile
-    private var wrappedWithKeystore: ByteArray? = null
+    private var wrappedWithPassword: ByteArray? = null
 
     @Volatile
-    private var wrappedWithPassword: ByteArray? = null
+    private var wrappedWithKeystore: ByteArray? = null
 
     @Volatile
     private var lastUnlockTime: Long = 0
 
     @Volatile
     private var databaseHelper: VaultDatabaseHelper? = null
+
+    // Sesión pendiente de creación (mientras el usuario se autentica con biometría)
+    @Volatile
+    private var pendingVaultKey: ByteArray? = null
+
+    @Volatile
+    private var pendingWrappedPassword: ByteArray? = null
+
+    @Volatile
+    private var pendingVaultId: String? = null
 
     /**
      * Estado actual de la bóveda.
@@ -60,6 +74,12 @@ object VaultManager {
     private var state: State = State.LOCKED
 
     /**
+     * Estado observable de desbloqueo para la interfaz.
+     */
+    private val _unlockState = MutableStateFlow(false)
+    val unlockState: StateFlow<Boolean> = _unlockState.asStateFlow()
+
+    /**
      * Inicializa el gestor con el contexto de la app.
      * Carga los wrappers almacenados si existen.
      */
@@ -69,68 +89,117 @@ object VaultManager {
         wrappedWithKeystore = storedWrappers.second
 
         databaseHelper = null
-        state = if (wrappedWithPassword != null || wrappedWithKeystore != null) {
-            State.LOCKED
-        } else {
-            State.LOCKED // Aún no hay bóveda creada
+        state = State.LOCKED
+        _unlockState.value = false
+    }
+
+    /**
+     * Verifica si hay una bóveda creada (tiene wrappers almacenados).
+     */
+    fun hasVault(): Boolean {
+        return wrappedWithPassword != null || wrappedWithKeystore != null
+    }
+
+    // -----------------------------------------------------------------------
+    // Creación de bóveda (primer arranque)
+    // -----------------------------------------------------------------------
+
+    /**
+     * Prepara la creación de la bóveda:
+     * 1. Genera la clave de bóveda aleatoria.
+     * 2. La envuelve con la contraseña maestra (PBKDF2).
+     * 3. Prepara un Cipher de Keystore para envolverla con biometría.
+     *
+     * Devuelve el [Cipher] para usar como CryptoObject en BiometricPrompt.
+     * Devuelve null si algo falla (en ese caso no queda nada a medio crear).
+     * La contraseña se borra de memoria dentro de la envoltura.
+     */
+    fun beginCreateVault(
+        context: Context,
+        masterPassword: CharArray,
+        vaultId: String
+    ): Cipher? {
+        if (hasVault()) {
+            Kdf.erase(masterPassword)
+            return null
+        }
+        try {
+            val newKey = ByteArray(32).also(random::nextBytes)
+            pendingVaultKey = newKey
+
+            val wrapped = wrapVaultKeyWithPassword(newKey, masterPassword, vaultId)
+
+            if (!KeystoreHelper.ensureKeyExists(context)) {
+                cancelPendingCreation()
+                return null
+            }
+
+            val cipher = KeystoreHelper.newEncryptCipher()
+            if (cipher == null) {
+                cancelPendingCreation()
+                return null
+            }
+
+            pendingWrappedPassword = wrapped.wrappedWithPassword
+            pendingVaultId = vaultId
+            return cipher
+        } catch (e: Exception) {
+            cancelPendingCreation()
+            return null
         }
     }
 
     /**
-     * Crea una nueva bóveda con la contraseña maestra.
-     * Genera una clave de bóveda aleatoria y la envuelve con PBKDF2 + Keystore.
+     * Completa la creación tras una autenticación biométrica exitosa con el
+     * [Cipher] entregado como CryptoObject.
+     *
+     * Cifra la clave de bóveda con Keystore, guarda ambos wrappers y deja la
+     * bóveda desbloqueada.
      */
-    fun createVault(
-        context: Context,
-        masterPassword: CharArray,
-        vaultId: String
-    ): Boolean {
+    fun completeCreateVault(context: Context, cipher: Cipher): Boolean {
+        val key = pendingVaultKey
+        val wrapped = pendingWrappedPassword
+        val vaultId = pendingVaultId
+        if (key == null || wrapped == null || vaultId == null) {
+            return false
+        }
         return try {
-            // 1. Generar clave de bóveda aleatoria
-            val newVaultKey = ByteArray(32)
-            random.nextBytes(newVaultKey)
+            val encrypted = cipher.doFinal(key)
+            val keystoreWrapped = cipher.iv + encrypted
 
-            // 2. Envolver con contraseña maestra (PBKDF2)
-            val wrappedPassword = wrapVaultKeyWithPassword(
-                newVaultKey,
-                masterPassword,
-                vaultId
-            )
+            saveWrappers(context, wrapped, keystoreWrapped)
+            wrappedWithPassword = wrapped
+            wrappedWithKeystore = keystoreWrapped
 
-            // 3. Asegurar que existe la clave biométrica en Keystore
-            if (!KeystoreHelper.ensureKeyExists(context)) {
-                return false
-            }
-
-            // 4. Envolver con Keystore (biometría)
-            val encryptedVaultKey = KeystoreHelper.encryptWithKeystore(context, newVaultKey)
-                ?: return false
-
-            // 5. Guardar wrappers
-            saveWrappers(
-                context,
-                wrappedWithPassword = wrappedPassword.wrappedWithPassword,
-                wrappedWithKeystore = encryptedVaultKey
-            )
-
-            // 6. Desbloquear inmediatamente
-            vaultKey = newVaultKey
-            lastUnlockTime = System.currentTimeMillis()
-            state = State.UNLOCKED
-
-            // 7. Inicializar base de datos
-            initializeDatabase(context, newVaultKey)
-
+            // Copia activa: la pendiente se borra en el finally.
+            val activeKey = key.copyOf()
+            markUnlocked(activeKey)
+            initializeDatabase(context, activeKey)
             true
         } catch (e: Exception) {
             false
         } finally {
-            Kdf.erase(masterPassword)
+            cancelPendingCreation()
         }
     }
 
     /**
+     * Descarta una creación pendiente y borra su material de memoria.
+     */
+    fun cancelPendingCreation() {
+        pendingVaultKey?.fill(0)
+        pendingVaultKey = null
+        pendingWrappedPassword = null
+        pendingVaultId = null
+    }
+
+    // -----------------------------------------------------------------------
+    // Desbloqueo
+    // -----------------------------------------------------------------------
+
+    /**
      * Desbloquea la bóveda con contraseña maestra.
+     * La contraseña se borra de memoria durante el desenvuelto.
      */
     fun unlockWithPassword(
         context: Context,
@@ -142,7 +211,7 @@ object VaultManager {
                 ?: return false
 
             val newVaultKey = unwrapVaultKeyWithPassword(
-                local.atomicpass.crypto.WrappedVaultKey(
+                WrappedVaultKey(
                     version = FormatVersion.VAULT_KEY_WRAPPER,
                     wrappedWithPassword = wrapped,
                     wrappedWithKeystore = null
@@ -151,10 +220,7 @@ object VaultManager {
                 vaultId
             )
 
-            vaultKey = newVaultKey
-            lastUnlockTime = System.currentTimeMillis()
-            state = State.UNLOCKED
-
+            markUnlocked(newVaultKey)
             initializeDatabase(context, newVaultKey)
 
             true
@@ -166,23 +232,33 @@ object VaultManager {
     }
 
     /**
-     * Desbloquea la bóveda con biometría.
-     * La llamada debe hacerse después de que BiometricPrompt retorne éxito.
+     * Prepara el desbloqueo biométrico: devuelve el [Cipher] en modo
+     * descifrado para usar como CryptoObject en BiometricPrompt.
+     * Devuelve null si no hay wrapper de Keystore o la clave está invalidada.
      */
-    fun unlockWithBiometrics(context: Context): Boolean {
+    fun beginBiometricUnlock(): Cipher? {
+        val encrypted = wrappedWithKeystore ?: return null
+        if (encrypted.size <= KeystoreHelper.GCM_IV_LENGTH) return null
+
+        val iv = encrypted.copyOfRange(0, KeystoreHelper.GCM_IV_LENGTH)
+        return KeystoreHelper.newDecryptCipher(iv)
+    }
+
+    /**
+     * Completa el desbloqueo biométrico tras una autenticación exitosa con el
+     * [Cipher] entregado como CryptoObject.
+     */
+    fun completeBiometricUnlock(context: Context, cipher: Cipher): Boolean {
+        val encrypted = wrappedWithKeystore ?: return false
         return try {
-            val encryptedKey = wrappedWithKeystore
-                ?: return false
+            val ciphertext = encrypted.copyOfRange(
+                KeystoreHelper.GCM_IV_LENGTH,
+                encrypted.size
+            )
+            val key = cipher.doFinal(ciphertext)
 
-            val decryptedKey = KeystoreHelper.decryptWithKeystore(context, encryptedKey)
-                ?: return false
-
-            vaultKey = decryptedKey
-            lastUnlockTime = System.currentTimeMillis()
-            state = State.UNLOCKED
-
-            initializeDatabase(context, decryptedKey)
-
+            markUnlocked(key)
+            initializeDatabase(context, key)
             true
         } catch (e: Exception) {
             false
@@ -215,6 +291,7 @@ object VaultManager {
                 wrappedWithPassword = wrappedPassword.wrappedWithPassword,
                 wrappedWithKeystore = wrappedWithKeystore
             )
+            wrappedWithPassword = wrappedPassword.wrappedWithPassword
 
             true
         } finally {
@@ -223,14 +300,22 @@ object VaultManager {
         }
     }
 
+    // -----------------------------------------------------------------------
+    // Bloqueo
+    // -----------------------------------------------------------------------
+
     /**
      * Bloquea la bóveda. Limpia la clave de memoria y cierra la base de datos.
      */
     fun lock() {
+        cancelPendingCreation()
+        vaultKey?.fill(0)
         vaultKey = null
         databaseHelper = null
         lastUnlockTime = 0
         state = State.LOCKED
+        _unlockState.value = false
+        VaultDatabaseHelper.closeInstance()
     }
 
     /**
@@ -267,19 +352,25 @@ object VaultManager {
      */
     fun getDatabaseHelper(context: Context): VaultDatabaseHelper {
         require(isUnlocked()) { "La bóveda está bloqueada" }
-        return databaseHelper!!
-    }
-
-    /**
-     * Verifica si hay una bóveda creada (tiene wrappers almacenados).
-     */
-    fun hasVault(): Boolean {
-        return wrappedWithPassword != null || wrappedWithKeystore != null
+        return databaseHelper ?: initializeDatabase(context, vaultKey!!)
     }
 
     // -----------------------------------------------------------------------
-    // Operaciones privadas de persistencia de wrappers
+    // Operaciones privadas
     // -----------------------------------------------------------------------
+
+    private fun markUnlocked(key: ByteArray) {
+        vaultKey = key
+        lastUnlockTime = System.currentTimeMillis()
+        state = State.UNLOCKED
+        _unlockState.value = true
+    }
+
+    private fun initializeDatabase(context: Context, dbKey: ByteArray): VaultDatabaseHelper {
+        val helper = VaultDatabaseHelper.getInstance(context, dbKey)
+        databaseHelper = helper
+        return helper
+    }
 
     private fun loadStoredWrappers(context: Context): Pair<ByteArray?, ByteArray?> {
         val prefs = context.getSharedPreferences("atomic_pass_vault", Context.MODE_PRIVATE)
@@ -301,9 +392,5 @@ object VaultManager {
         wrappedWithPassword?.let { editor.putString("wrapped_with_password", Base64.encodeToString(it, Base64.DEFAULT)) }
         wrappedWithKeystore?.let { editor.putString("wrapped_with_keystore", Base64.encodeToString(it, Base64.DEFAULT)) }
         editor.apply()
-    }
-
-    private fun initializeDatabase(context: Context, dbKey: ByteArray) {
-        databaseHelper = VaultDatabaseHelper.getInstance(context, dbKey)
     }
 }

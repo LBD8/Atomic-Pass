@@ -3,7 +3,9 @@ package local.atomicpass.security
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import android.security.keystore.StrongBoxUnavailableException
 import java.security.KeyStore
+import java.security.ProviderException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -15,7 +17,13 @@ import javax.crypto.spec.GCMParameterSpec
  * Genera y guarda una clave AES-256-GCM en Android Keystore que requiere
  * autenticación biométrica fuerte (BIOMETRIC_STRONG) en cada uso.
  *
- * Si el dispositivo tiene StrongBox, la clave se protege en el chip de seguridad.
+ * Las claves con autenticación en cada uso solo pueden usarse dentro de un
+ * [androidx.biometric.BiometricPrompt.CryptoObject]: esta clase únicamente
+ * prepara [Cipher] inicializados; el `doFinal` se ejecuta en el callback de
+ * autenticación exitosa.
+ *
+ * Si el dispositivo tiene StrongBox, la clave se protege en el chip de
+ * seguridad. Si no, se genera sin StrongBox en lugar de fallar.
  * Si se cambian las huellas registradas, la clave se invalida y hay que
  * reenvelopar con la contraseña maestra.
  */
@@ -24,12 +32,12 @@ object KeystoreHelper {
     private const val KEY_ALIAS = "atomic_pass_biometric_key_v1"
     private const val KEYSTORE_PROVIDER = "AndroidKeyStore"
 
-    private const val GCM_IV_LENGTH = 12 // 96 bits
+    const val GCM_IV_LENGTH = 12 // 96 bits
     private const val GCM_TAG_LENGTH_BITS = 128
 
     /**
      * Genera una nueva clave biométrica en Android Keystore si no existe.
-     * Lanza excepción si el dispositivo no soporta las opciones requeridas.
+     * Devuelve false si el dispositivo no permite generarla.
      */
     fun ensureKeyExists(context: Context): Boolean {
         return try {
@@ -39,7 +47,7 @@ object KeystoreHelper {
             if (keyStore.containsAlias(KEY_ALIAS)) {
                 true
             } else {
-                generateBiometricKey(context)
+                generateBiometricKey()
                 true
             }
         } catch (e: Exception) {
@@ -49,8 +57,19 @@ object KeystoreHelper {
 
     /**
      * Genera la clave biométrica con los parámetros de seguridad requeridos.
+     * Si el dispositivo no tiene StrongBox, reintenta sin él.
      */
-    private fun generateBiometricKey(context: Context) {
+    private fun generateBiometricKey() {
+        try {
+            generateKey(useStrongBox = true)
+        } catch (e: StrongBoxUnavailableException) {
+            generateKey(useStrongBox = false)
+        } catch (e: ProviderException) {
+            generateKey(useStrongBox = false)
+        }
+    }
+
+    private fun generateKey(useStrongBox: Boolean) {
         val keyGen = KeyGenerator.getInstance(
             KeyProperties.KEY_ALGORITHM_AES, KEYSTORE_PROVIDER
         )
@@ -73,7 +92,9 @@ object KeystoreHelper {
             setInvalidatedByBiometricEnrollment(true)
 
             // StrongBox si el dispositivo lo ofrece
-            setIsStrongBoxBacked(true)
+            if (useStrongBox) {
+                setIsStrongBoxBacked(true)
+            }
         }
 
         keyGen.init(specBuilder.build())
@@ -82,9 +103,8 @@ object KeystoreHelper {
 
     /**
      * Obtiene la clave secreta del Keystore.
-     * Solo se puede usar después de autenticación biométrica exitosa.
      */
-    fun getSecretKey(context: Context): SecretKey? {
+    private fun getSecretKey(): SecretKey? {
         return try {
             val keyStore = KeyStore.getInstance(KEYSTORE_PROVIDER)
             keyStore.load(null)
@@ -95,40 +115,36 @@ object KeystoreHelper {
     }
 
     /**
-     * Cifra [plaintext] con la clave de Keystore.
-     * Requiere que el usuario se haya autenticado biométricamente recientemente.
+     * Prepara un [Cipher] en modo cifrado con IV aleatorio, listo para usarse
+     * como [androidx.biometric.BiometricPrompt.CryptoObject].
+     * Devuelve null si la clave no existe o está invalidada.
      */
-    fun encryptWithKeystore(context: Context, plaintext: ByteArray): ByteArray? {
-        val secretKey = getSecretKey(context) ?: return null
-
-        val iv = ByteArray(GCM_IV_LENGTH)
-        java.security.SecureRandom().nextBytes(iv)
-
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        val spec = GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv)
-        cipher.init(Cipher.ENCRYPT_MODE, secretKey, spec)
-        val ciphertext = cipher.doFinal(plaintext)
-
-        return iv + ciphertext
+    fun newEncryptCipher(): Cipher? {
+        return try {
+            val secretKey = getSecretKey() ?: return null
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, secretKey)
+            cipher
+        } catch (e: Exception) {
+            null
+        }
     }
 
     /**
-     * Descifra [ivPlusCiphertext] con la clave de Keystore.
+     * Prepara un [Cipher] en modo descifrado con el [iv] almacenado, listo
+     * para usarse como [androidx.biometric.BiometricPrompt.CryptoObject].
+     * Devuelve null si la clave no existe o está invalidada.
      */
-    fun decryptWithKeystore(context: Context, ivPlusCiphertext: ByteArray): ByteArray? {
-        val secretKey = getSecretKey(context) ?: return null
-
-        if (ivPlusCiphertext.size <= GCM_IV_LENGTH) return null
-
-        val iv = ivPlusCiphertext.copyOfRange(0, GCM_IV_LENGTH)
-        val ciphertext = ivPlusCiphertext.copyOfRange(GCM_IV_LENGTH, ivPlusCiphertext.size)
-
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        val spec = GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv)
-        cipher.init(Cipher.DECRYPT_MODE, secretKey, spec)
-
+    fun newDecryptCipher(iv: ByteArray): Cipher? {
         return try {
-            cipher.doFinal(ciphertext)
+            val secretKey = getSecretKey() ?: return null
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(
+                Cipher.DECRYPT_MODE,
+                secretKey,
+                GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv)
+            )
+            cipher
         } catch (e: Exception) {
             null
         }
@@ -136,7 +152,6 @@ object KeystoreHelper {
 
     /**
      * Elimina la clave biométrica del Keystore.
-     * Se usa al cerrar sesión o al cambiar la contraseña maestra.
      */
     fun deleteKey(context: Context) {
         try {

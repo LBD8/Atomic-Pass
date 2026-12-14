@@ -12,7 +12,7 @@ import kotlinx.coroutines.withContext
 import local.atomicpass.security.VaultManager
 
 class VaultRepositoryImpl private constructor(
-    context: Context,
+    private val context: Context,
     private val vaultManager: VaultManager
 ) : VaultRepository {
 
@@ -29,16 +29,17 @@ class VaultRepositoryImpl private constructor(
         }
     }
 
-    private val dbHelper by lazy {
-        local.atomicpass.db.VaultDatabaseHelper.getInstance(
-            context,
-            vaultManager.getVaultKey()
-        )
-    }
+    // La base de datos se obtiene por operación: al bloquear la bóveda se
+    // cierra y la siguiente apertura se hace con la clave recién desenvuelta.
+    private fun writableDb() =
+        vaultManager.getDatabaseHelper(context).getWritableDatabaseWithKey()
+
+    private fun readableDb() =
+        vaultManager.getDatabaseHelper(context).getReadableDatabaseWithKey()
 
     override suspend fun saveItem(item: VaultItem): String {
         return withContext(Dispatchers.IO) {
-            val db = dbHelper.getWritableDatabaseWithKey()
+            val db = writableDb()
             val id = item.id
             val values = ContentValues().apply {
                 put("id", id)
@@ -54,19 +55,14 @@ class VaultRepositoryImpl private constructor(
                 put("payload_version", item.payloadVersion)
             }
             // Upsert: si el ID ya existe se reemplaza, dejando estado consistente.
-            db.insertWithOnConflict(
-                "vault_items",
-                null,
-                values,
-                SQLiteDatabase.CONFLICT_REPLACE
-            )
+            db.insert("vault_items", SQLiteDatabase.CONFLICT_REPLACE, values)
             id
         }
     }
 
     override suspend fun updateItem(item: VaultItem) {
         withContext(Dispatchers.IO) {
-            val db = dbHelper.getWritableDatabaseWithKey()
+            val db = writableDb()
             val values = ContentValues().apply {
                 put("title", item.title)
                 put("domain", item.domain)
@@ -78,21 +74,22 @@ class VaultRepositoryImpl private constructor(
                 put("encrypted_payload", item.encryptedPayload)
                 put("payload_version", item.payloadVersion)
             }
-            db.update("vault_items", values, "id = ?", arrayOf(item.id))
+            db.update(
+                "vault_items",
+                SQLiteDatabase.CONFLICT_ABORT,
+                values,
+                "id = ?",
+                arrayOf<String?>(item.id)
+            )
         }
     }
 
     override suspend fun getItemById(id: String): VaultItem? {
         return withContext(Dispatchers.IO) {
-            val db = dbHelper.getReadableDatabaseWithKey()
+            val db = readableDb()
             val cursor = db.query(
-                "vault_items",
-                null,
-                "id = ?",
-                arrayOf(id),
-                null,
-                null,
-                null
+                "SELECT * FROM vault_items WHERE id = ?",
+                arrayOf<Any?>(id)
             )
             try {
                 if (cursor.moveToFirst()) cursorToItem(cursor) else null
@@ -104,18 +101,17 @@ class VaultRepositoryImpl private constructor(
 
     override suspend fun getAllItems(folderId: String?): List<VaultItem> {
         return withContext(Dispatchers.IO) {
-            val db = dbHelper.getReadableDatabaseWithKey()
-            val selection = if (folderId != null) "is_trashed = 0 AND folder_id = ?" else "is_trashed = 0"
-            val selectionArgs = if (folderId != null) arrayOf(folderId) else null
-            val cursor = db.query(
-                "vault_items",
-                null,
-                selection,
-                selectionArgs,
-                null,
-                null,
-                "modified_at DESC"
-            )
+            val db = readableDb()
+            val sql = if (folderId != null) {
+                "SELECT * FROM vault_items WHERE is_trashed = 0 AND folder_id = ? ORDER BY modified_at DESC"
+            } else {
+                "SELECT * FROM vault_items WHERE is_trashed = 0 ORDER BY modified_at DESC"
+            }
+            val cursor = if (folderId != null) {
+                db.query(sql, arrayOf<Any?>(folderId))
+            } else {
+                db.query(sql)
+            }
             try {
                 val items = mutableListOf<VaultItem>()
                 while (cursor.moveToNext()) {
@@ -130,27 +126,22 @@ class VaultRepositoryImpl private constructor(
 
     override suspend fun searchItems(query: String, folderId: String?): VaultItemSearchResult {
         return withContext(Dispatchers.IO) {
-            val db = dbHelper.getReadableDatabaseWithKey()
+            val db = readableDb()
             val likeQuery = "%$query%"
-            val selection = if (folderId != null) {
-                "is_trashed = 0 AND folder_id = ? AND (title LIKE ? OR domain LIKE ? OR username LIKE ?)"
+            val sql: String
+            val args: Array<Any?>
+            if (folderId != null) {
+                sql = "SELECT * FROM vault_items WHERE is_trashed = 0 AND folder_id = ? " +
+                    "AND (title LIKE ? OR domain LIKE ? OR username LIKE ?) " +
+                    "ORDER BY modified_at DESC"
+                args = arrayOf<Any?>(folderId, likeQuery, likeQuery, likeQuery)
             } else {
-                "is_trashed = 0 AND (title LIKE ? OR domain LIKE ? OR username LIKE ?)"
+                sql = "SELECT * FROM vault_items WHERE is_trashed = 0 " +
+                    "AND (title LIKE ? OR domain LIKE ? OR username LIKE ?) " +
+                    "ORDER BY modified_at DESC"
+                args = arrayOf<Any?>(likeQuery, likeQuery, likeQuery)
             }
-            val selectionArgs = if (folderId != null) {
-                arrayOf(folderId, likeQuery, likeQuery, likeQuery)
-            } else {
-                arrayOf(likeQuery, likeQuery, likeQuery)
-            }
-            val cursor = db.query(
-                "vault_items",
-                null,
-                selection,
-                selectionArgs,
-                null,
-                null,
-                "modified_at DESC"
-            )
+            val cursor = db.query(sql, args)
             try {
                 val items = mutableListOf<VaultItem>()
                 while (cursor.moveToNext()) {
@@ -165,15 +156,10 @@ class VaultRepositoryImpl private constructor(
 
     override suspend fun getFavoriteItems(): List<VaultItem> {
         return withContext(Dispatchers.IO) {
-            val db = dbHelper.getReadableDatabaseWithKey()
+            val db = readableDb()
             val cursor = db.query(
-                "vault_items",
-                null,
-                "is_trashed = 0 AND is_favorite = 1",
-                null,
-                null,
-                null,
-                "modified_at DESC"
+                "SELECT * FROM vault_items WHERE is_trashed = 0 AND is_favorite = 1 " +
+                    "ORDER BY modified_at DESC"
             )
             try {
                 val items = mutableListOf<VaultItem>()
@@ -189,15 +175,9 @@ class VaultRepositoryImpl private constructor(
 
     override suspend fun getTrashedItems(): List<VaultItem> {
         return withContext(Dispatchers.IO) {
-            val db = dbHelper.getReadableDatabaseWithKey()
+            val db = readableDb()
             val cursor = db.query(
-                "vault_items",
-                null,
-                "is_trashed = 1",
-                null,
-                null,
-                null,
-                "modified_at DESC"
+                "SELECT * FROM vault_items WHERE is_trashed = 1 ORDER BY modified_at DESC"
             )
             try {
                 val items = mutableListOf<VaultItem>()
@@ -213,36 +193,48 @@ class VaultRepositoryImpl private constructor(
 
     override suspend fun toggleFavorite(id: String, isFavorite: Boolean) {
         withContext(Dispatchers.IO) {
-            val db = dbHelper.getWritableDatabaseWithKey()
+            val db = writableDb()
             val values = ContentValues().apply {
                 put("is_favorite", if (isFavorite) 1 else 0)
                 put("modified_at", System.currentTimeMillis())
             }
-            db.update("vault_items", values, "id = ?", arrayOf(id))
+            db.update(
+                "vault_items",
+                SQLiteDatabase.CONFLICT_ABORT,
+                values,
+                "id = ?",
+                arrayOf<String?>(id)
+            )
         }
     }
 
     override suspend fun setTrashed(id: String, isTrashed: Boolean) {
         withContext(Dispatchers.IO) {
-            val db = dbHelper.getWritableDatabaseWithKey()
+            val db = writableDb()
             val values = ContentValues().apply {
                 put("is_trashed", if (isTrashed) 1 else 0)
                 put("modified_at", System.currentTimeMillis())
             }
-            db.update("vault_items", values, "id = ?", arrayOf(id))
+            db.update(
+                "vault_items",
+                SQLiteDatabase.CONFLICT_ABORT,
+                values,
+                "id = ?",
+                arrayOf<String?>(id)
+            )
         }
     }
 
     override suspend fun deletePermanently(id: String) {
         withContext(Dispatchers.IO) {
-            val db = dbHelper.getWritableDatabaseWithKey()
-            db.delete("vault_items", "id = ?", arrayOf(id))
+            val db = writableDb()
+            db.delete("vault_items", "id = ?", arrayOf<String?>(id))
         }
     }
 
     override suspend fun saveFolder(folder: Folder): String {
         return withContext(Dispatchers.IO) {
-            val db = dbHelper.getWritableDatabaseWithKey()
+            val db = writableDb()
             val id = folder.id
             val values = ContentValues().apply {
                 put("id", id)
@@ -250,23 +242,15 @@ class VaultRepositoryImpl private constructor(
                 put("sort_order", folder.sortOrder)
                 put("created_at", folder.createdAt)
             }
-            db.insert("folders", null, values)
+            db.insert("folders", SQLiteDatabase.CONFLICT_REPLACE, values)
             id
         }
     }
 
     override suspend fun getAllFolders(): List<Folder> {
         return withContext(Dispatchers.IO) {
-            val db = dbHelper.getReadableDatabaseWithKey()
-            val cursor = db.query(
-                "folders",
-                null,
-                null,
-                null,
-                null,
-                null,
-                "sort_order ASC"
-            )
+            val db = readableDb()
+            val cursor = db.query("SELECT * FROM folders ORDER BY sort_order ASC")
             try {
                 val folders = mutableListOf<Folder>()
                 while (cursor.moveToNext()) {
@@ -281,7 +265,7 @@ class VaultRepositoryImpl private constructor(
 
     override suspend fun deleteFolder(id: String) {
         withContext(Dispatchers.IO) {
-            val db = dbHelper.getWritableDatabaseWithKey()
+            val db = writableDb()
             db.delete("folders", "id = ?", arrayOf(id))
         }
     }
@@ -316,5 +300,4 @@ class VaultRepositoryImpl private constructor(
             createdAt = cursor.getLong(cursor.getColumnIndexOrThrow("created_at"))
         )
     }
-
 }

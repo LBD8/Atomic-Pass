@@ -11,7 +11,8 @@ Estado actualizado para retomar el proyecto en otra sesión.
 - Fase 1 terminada y confirmada.
 - Fase 2 terminada y confirmada.
 - Fase 3: código completo, compilación, pruebas y lint en verde.
-- Pendiente: instalar en el teléfono, prueba del usuario y commit de cierre de la fase 3.
+- Corrección crítica de la fase 2 aplicada (creación de bóveda, biometría con CryptoObject, SQLCipher real).
+- Pendiente: prueba de creación de bóveda y desbloqueo en el teléfono, y commit de cierre de la fase 3.
 
 ## Fase actual
 
@@ -75,6 +76,30 @@ Estado actualizado para retomar el proyecto en otra sesión.
 - Instalar el APK en el teléfono y probar la fase 3.
 - Confirmación del usuario.
 - Commit de cierre (ya preparado como `fase(3)` tras la confirmación).
+
+## Corrección crítica de la fase 2 (detectada al probar la fase 3)
+
+El usuario no podía entrar a la app: nunca se pidió crear una contraseña. Causas encontradas y corregidas:
+
+1. **No existía flujo de creación de bóveda.** `VaultManager.createVault()` nunca se llamaba; la pantalla solo intentaba desbloquear una bóveda inexistente.
+   - Corregido: `UnlockScreen` ahora tiene modo de creación en el primer arranque (`!hasVault()`): contraseña + confirmación + advertencia de pérdida irreversible + botón "Crear bóveda".
+   - Longitud mínima de la contraseña maestra: **8 caracteres** (decisión de seguridad por defecto; ajustable por el usuario).
+2. **Biometría sin CryptoObject.** La clave de Keystore exige autenticación en cada uso; cifrar/descifrar fuera de un `CryptoObject` lanza `UserNotAuthenticatedException`.
+   - Corregido: la creación envuelve la clave de bóveda con `BiometricPrompt(CryptoObject(cipher de cifrado))` y el desbloqueo usa `CryptoObject(cipher de descifrado)` con el IV almacenado.
+   - `KeystoreHelper` ahora solo prepara `Cipher`; el `doFinal` ocurre en el callback de autenticación exitosa.
+   - StrongBox ya no es obligatorio: si el dispositivo no lo tiene (Galaxy A26), se genera la clave sin StrongBox en vez de fallar.
+3. **La base de datos no estaba cifrada y el esquema no coincidía con el modelo.** Se usaba el `SQLiteOpenHelper` del framework (SQLite sin cifrar; `PRAGMA key` era un no-op) y las tablas declaraban `id INTEGER` con ids UUID de texto.
+   - Corregido: `VaultDatabaseHelper` usa `SupportOpenHelperFactory` de SQLCipher (clave binaria al abrir el archivo) y esquema con `id TEXT PRIMARY KEY` / `folder_id TEXT`.
+4. **El cierre de base de datos al bloquear no era real.** El repositorio mantenía una instancia perezosa.
+   - Corregido: el repositorio obtiene la base de datos por operación desde `VaultManager`; `lock()` cierra la instancia (`VaultDatabaseHelper.closeInstance()`), borra la clave de memoria y descarta material de creación pendiente.
+5. **El bloqueo al salir no devolvía a la pantalla de desbloqueo.**
+   - Corregido: `VaultManager.unlockState` es un `StateFlow<Boolean>` observado por `MainActivity`; al bloquearse, la navegación vuelve al desbloqueo.
+
+**Estado tras la corrección:** compilación, pruebas (`app` + 18 de `core:crypto`) y lint en verde; APK sin permiso `INTERNET`; instalado en el teléfono con `pm install` (el instalador en streaming de Samsung falla con error vacío; usar `adb push` + `pm install`).
+
+**Notas de seguridad conocidas:**
+- Si el usuario cambia sus huellas registradas, la clave de Keystore se invalida (por diseño). El desbloqueo con contraseña maestra sigue funcionando; la reenvoltura biométrica (volver a envolver la clave tras cambiar huellas) queda pendiente para una fase posterior.
+- La advertencia de deprecación `VisualTransformation`/`SecureTextField` se migra en la fase 9.
 
 ## Fases anteriores
 
@@ -172,6 +197,10 @@ Criptografía integrada con base de datos SQLCipher, Android Keystore con biomet
 ### 2026-12-13 — Fase 3 (código completo)
 
 Bóveda CRUD con búsqueda instantánea, favoritos, carpetas, papelera con restaurar y borrado definitivo, revelación controlada de contraseñas. Resuelto el bloqueo de iconos (`material-icons-extended` 1.7.8). Compilación, pruebas y lint en verde; APK sin `INTERNET`.
+
+### 2026-12-13 — Corrección crítica de la fase 2
+
+Creación de bóveda en el primer arranque, biometría con CryptoObject, SQLCipher real vía SupportOpenHelperFactory, cierre real de base de datos al bloquear y regreso automático al desbloqueo. El usuario quedó bloqueado al no existir flujo de creación; corregido de raíz sin debilitar seguridad.
 
 ## Fases
 

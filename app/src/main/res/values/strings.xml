@@ -18,6 +18,10 @@
     <string name="create_vault_button">Crear bóveda</string>
     <string name="warning_no_recovery">Si olvidas esta contraseña, no hay forma de recuperar tus datos.</string>
     <string name="unlock_success">Bóveda desbloqueada</string>
+    <string name="error_create_vault">No se pudo crear la bóveda. Inténtalo de nuevo.</string>
+    <string name="error_password_mismatch">Las contraseñas no coinciden</string>
+    <string name="error_password_short">La contraseña debe tener al menos 8 caracteres</string>
+    <string name="create_prompt_title">Protege tu bóveda</string>
 
     <!-- Fase 3: bóveda -->
     <string name="vault_title">Bóveda</string>
