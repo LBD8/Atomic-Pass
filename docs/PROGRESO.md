@@ -7,13 +7,13 @@ Estado actualizado para retomar el proyecto en otra sesión.
 ## Estado general
 
 - Plan aprobado por el usuario.
-- Fases 0, 1, 2 y 3 terminadas y confirmadas.
-- Fase 4 (TOTP y QR): código completo, compilación, pruebas (vectores RFC) y lint en verde.
-- Pendiente: prueba de fase 4 en el teléfono y confirmación del usuario.
+- Fases 0, 1, 2, 3 y 4 terminadas y confirmadas.
+- Fase 5 (Generador): código completo, compilación, pruebas y lint en verde.
+- Pendiente: prueba de fase 5 en el teléfono y confirmación del usuario.
 
 ## Fase actual
 
-**Fase 4 — TOTP y QR.**
+**Fase 5 — Generador.**
 
 ### Fase 4 — TOTP y QR (código completo)
 
@@ -210,6 +210,7 @@ Verificado el 2026-12-13:
 - CameraX: `1.7.0` (metadata oficial de Google Maven; se usa sin `camera-video`).
 - ZXing Core: `3.5.4` (Maven Central, artefacto puro Java sin servicios).
 - Kotlinx Serialization JSON: `1.13.0` (Maven Central).
+- EFF Large Wordlist: empaquetada (hash SHA-256 `addd35536511597a02fa0a9ff1e5284677b8883b83e986e43f15a3db996b903e`).
 - Activity Compose: `1.13.0`.
 - Room: `2.8.5` (no usado aún; pendiente de fase posterior).
 - SQLCipher para Android: `4.21.0`, Community.
@@ -253,6 +254,33 @@ Botón de guardar visible en el editor (layout con scroll), gestión de carpetas
 
 TOTP RFC 6238 con vectores oficiales en verde (51 pruebas en core:crypto), parser estricto otpauth://, payload versionado con cifrado a nivel de campo AES-GCM, editor con TOTP y validación estricta, detalle con código en vivo y cuenta regresiva, escáner QR con CameraX + ZXing (cámara e imagen). Eliminado ACCESS_NETWORK_STATE inyectado por media3 (transitivo de camera-video).
 
+### 2026-12-15 — Fase 5 (código completo)
+
+**Núcleo criptográfico (`core:crypto`, Kotlin puro):**
+
+- `PasswordGenerator.kt` — Generación con `SecureRandom` (inyectable para pruebas deterministas).
+  - Contraseñas: longitud 8–64, minúsculas/mayúsculas/dígitos/símbolos activables, opción "evitar ambiguos" (excluye l, 1, I, O, 0, o). Cada clase activada garantiza al menos un carácter; barajado Fisher–Yates.
+  - Frases de contraseña: lista EFF grande (7776 palabras, 12,92 bits/palabra) empaquetada en resources; 3–10 palabras, separador configurable, capitalización opcional, dígito final opcional.
+  - Sin criptografía propia: la única fuente de aleatoriedad es el `Random` inyectado; selección uniforme vía `Random.nextInt(bound)` de la plataforma.
+- `StrengthEstimator.kt` — Entropía estimada en bits para contraseñas generadas (longitud × log2(pool real)), frases (palabras × log2(7776) + log2(10) si dígito), y cadenas arbitrarias (heurística por clases de caracteres). Bandas cualitativas: <30 muy débil, <55 débil, <75 razonable, <100 fuerte, ≥100 excelente.
+- `Wordlist.kt` — Carga única y validada de la lista EFF (hash SHA-256 `addd35536511597a02fa0a9ff1e5284677b8883b83e986e43f15a3db996b903e`).
+- **Pruebas nuevas: 24 en verde** (reproducibilidad con semilla, longitud/límites, contenido por clase, ausencia de sesgo grueso, frases, estimador, lista).
+
+**Aplicación:**
+
+- Diálogo `GeneratorDialog` accesible desde el editor (botón ⟳ junto al campo de contraseña) con dos pestañas: Contraseña y Frase de contraseña.
+- Indicador visual de fortaleza (barra + etiqueta + bits) que se actualiza al cambiar opciones.
+- Botones: "Copiar" (portapapeles), "Rellenar y cerrar" (escribe en el campo del editor), "Regenerar".
+- Integración en `VaultItemEditorScreen`: estado local `showGenerator`, copiado usa `ClipboardManager` del contexto.
+
+**Seguridad del manifiesto:** sin cambios. APK verificado: `CAMERA`, `USE_BIOMETRIC`, `USE_FINGERPRINT`. Sin `INTERNET`.
+
+**Decisiones técnicas:**
+
+- La lista EFF se empaqueta en el APK (sin red); cuatro palabras contienen guion interno ("drop-down", "felt-tip", "t-shirt", "yo-yo") y se aceptan.
+- El estimador de fortaleza es **heurístico y didáctico** — nunca se presenta como certificación de seguridad.
+- La generación de frases no añade entropía por capitalización ni separador (son transformaciones conocidas); solo el azar en la elección de palabras y el dígito final opcional cuentan.
+
 ## Fases
 
 | Fase | Estado |
@@ -261,8 +289,8 @@ TOTP RFC 6238 con vectores oficiales en verde (51 pruebas en core:crypto), parse
 | 1. Criptografía y base de datos | Terminada |
 | 2. Contraseña maestra, biometría y bloqueo | Terminada |
 | 3. Bóveda y sistema de diseño | Terminada |
-| 4. TOTP y QR | En curso — código completo, pendiente de prueba en el teléfono |
-| 5. Generador | Pendiente |
+| 4. TOTP y QR | Terminada |
+| 5. Generador | En curso — código completo, pendiente de prueba en el teléfono |
 | 6. Respaldo y restauración | Pendiente |
 | 7. Importación y exportación | Pendiente |
 | 8. Autocompletado | Pendiente |

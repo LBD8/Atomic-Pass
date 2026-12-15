@@ -85,4 +85,32 @@
     <string name="error_invalid_seed">Semilla TOTP inválida</string>
     <string name="error_invalid_totp_params">Parámetros TOTP inválidos (periodo entre 15 y 300 segundos)</string>
     <string name="error_camera_unavailable">No se pudo iniciar la cámara</string>
+
+    <!-- Fase 5: Generador -->
+    <string name="generator_title">Generador de contraseñas</string>
+    <string name="generator_password_tab">Contraseña</string>
+    <string name="generator_passphrase_tab">Frase de contraseña</string>
+    <string name="generator_length">Longitud: %1$d</string>
+    <string name="generator_lowercase">Minúsculas</string>
+    <string name="generator_uppercase">Mayúsculas</string>
+    <string name="generator_digits">Dígitos</string>
+    <string name="generator_symbols">Símbolos</string>
+    <string name="generator_avoid_ambiguous">Evitar ambiguos (l, 1, I, O, 0, o)</string>
+    <string name="generator_word_count">Palabras: %1$d</string>
+    <string name="generator_separator">Separador</string>
+    <string name="generator_separator_hint">Ej.: -</string>
+    <string name="generator_capitalize">Capitalizar palabras</string>
+    <string name="generator_append_number">Añadir dígito final</string>
+    <string name="generator_strength_very_weak">Muy débil</string>
+    <string name="generator_strength_weak">Débil</string>
+    <string name="generator_strength_reasonable">Razonable</string>
+    <string name="generator_strength_strong">Fuerte</string>
+    <string name="generator_strength_excellent">Excelente</string>
+    <string name="generator_entropy_bits">Entropía estimada: %1$.0f bits</string>
+    <string name="generator_action_copy">Copiar</string>
+    <string name="generator_action_fill">Rellenar y cerrar</string>
+    <string name="generator_action_regenerate">Regenerar</string>
+    <string name="generator_copied_toast">Contraseña copiada al portapapeles</string>
+    <string name="generator_filled_toast">Contraseña rellenada en el editor</string>
+    <string name="generator_regenerated_toast">Nueva contraseña generada</string>
 </resources>

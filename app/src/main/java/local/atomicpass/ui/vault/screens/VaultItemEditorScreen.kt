@@ -15,8 +15,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -36,6 +38,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import android.content.Context
+import android.content.ClipboardManager
+import android.content.ClipData
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
@@ -52,6 +58,8 @@ import local.atomicpass.crypto.TotpPayload
 import local.atomicpass.crypto.VaultPayload
 import local.atomicpass.domain.model.Folder
 import local.atomicpass.domain.model.VaultItem
+import local.atomicpass.ui.generator.GeneratorDialog
+import local.atomicpass.ui.generator.GeneratorMode
 
 /**
  * Longitud mínima de la contraseña maestra reutilizada para la validación de
@@ -79,6 +87,7 @@ fun VaultItemEditorScreen(
     var folderId by remember { mutableStateOf(initialItem?.folderId) }
     var showPassword by remember { mutableStateOf(false) }
     var folderMenuOpen by remember { mutableStateOf(false) }
+    var showGenerator by remember { mutableStateOf(false) }
 
     // Sección TOTP
     var totpVisible by remember { mutableStateOf(initialItem?.payload?.totp != null) }
@@ -207,6 +216,12 @@ fun VaultItemEditorScreen(
                                     R.string.action_show_password
                                 }
                             )
+                        )
+                    }
+                    IconButton(onClick = { showGenerator = true }) {
+                        Icon(
+                            imageVector = Icons.Filled.Refresh,
+                            contentDescription = stringResource(R.string.generator_action_regenerate)
                         )
                     }
                 },
@@ -421,5 +436,21 @@ fun VaultItemEditorScreen(
         ) {
             Text(text = stringResource(R.string.action_cancel))
         }
+    }
+
+    if (showGenerator) {
+        val clipboardManager = LocalContext.current.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        GeneratorDialog(
+            onCopy = { generated ->
+                clipboardManager.setPrimaryClip(ClipData.newPlainText("password", generated))
+                showGenerator = false
+            },
+            onFill = { generated ->
+                password = generated
+                showGenerator = false
+            },
+            onDismiss = { showGenerator = false },
+            initialMode = GeneratorMode.PASSWORD
+        )
     }
 }
