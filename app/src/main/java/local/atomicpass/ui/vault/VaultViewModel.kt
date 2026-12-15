@@ -20,6 +20,7 @@ import local.atomicpass.domain.usecase.SaveVaultItemUseCase
 import local.atomicpass.domain.usecase.SearchVaultItemsUseCase
 import local.atomicpass.domain.usecase.SetTrashedUseCase
 import local.atomicpass.domain.usecase.ToggleFavoriteUseCase
+import local.atomicpass.security.VaultManager
 
 data class VaultUiState(
     val items: List<VaultItem> = emptyList(),
@@ -42,7 +43,8 @@ class VaultViewModel(
     private val setTrashed: SetTrashedUseCase,
     private val getFolders: GetFoldersUseCase,
     private val saveFolder: SaveFolderUseCase,
-    private val deleteFolderUseCase: DeleteFolderUseCase
+    private val deleteFolderUseCase: DeleteFolderUseCase,
+    val vaultManager: VaultManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(VaultUiState())

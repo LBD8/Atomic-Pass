@@ -1,6 +1,7 @@
 package local.atomicpass.di
 
 import android.content.Context
+import local.atomicpass.data.backup.BackupManager
 import local.atomicpass.data.repository.VaultRepositoryImpl
 import local.atomicpass.domain.repository.VaultRepository
 import local.atomicpass.domain.usecase.DeleteFolderUseCase
@@ -19,12 +20,26 @@ import local.atomicpass.ui.vault.VaultViewModel
 object VaultDiContainer {
 
     private var repository: VaultRepository? = null
+    private var backupManager: BackupManager? = null
 
     fun getRepository(context: Context, vaultManager: VaultManager): VaultRepository {
         return repository ?: synchronized(this) {
             repository ?: VaultRepositoryImpl.getInstance(context, vaultManager).also {
                 repository = it
             }
+        }
+    }
+
+    fun getBackupManager(
+        context: Context,
+        vaultManager: VaultManager
+    ): BackupManager {
+        return backupManager ?: synchronized(this) {
+            backupManager ?: BackupManager.getInstance(
+                context,
+                getRepository(context, vaultManager),
+                vaultManager
+            ).also { backupManager = it }
         }
     }
 
@@ -43,7 +58,8 @@ object VaultDiContainer {
             setTrashed = SetTrashedUseCase(repo),
             getFolders = GetFoldersUseCase(repo),
             saveFolder = SaveFolderUseCase(repo),
-            deleteFolderUseCase = DeleteFolderUseCase(repo)
+            deleteFolderUseCase = DeleteFolderUseCase(repo),
+            vaultManager = vaultManager
         )
     }
 }

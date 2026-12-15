@@ -43,6 +43,7 @@
     <string name="folders_empty">Aún no hay carpetas</string>
     <string name="action_delete_folder">Eliminar carpeta</string>
     <string name="action_done">Listo</string>
+    <string name="action_refresh">Actualizar</string>
     <string name="empty_vault">Tu bóveda está vacía. Toca + para crear tu primer elemento.</string>
     <string name="action_favorite">Marcar como favorito</string>
     <string name="action_unfavorite">Quitar de favoritos</string>
@@ -113,4 +114,47 @@
     <string name="generator_copied_toast">Contraseña copiada al portapapeles</string>
     <string name="generator_filled_toast">Contraseña rellenada en el editor</string>
     <string name="generator_regenerated_toast">Nueva contraseña generada</string>
+
+    <!-- Fase 6: Respaldo y restauración -->
+    <string name="backup_title">Respaldo y restauración</string>
+    <string name="backup_folder_title">Carpeta de respaldos</string>
+    <string name="backup_folder_summary">Elige una carpeta donde guardar los respaldos cifrados</string>
+    <string name="backup_folder_not_set">No configurada</string>
+    <string name="action_choose_folder">Elegir carpeta</string>
+    <string name="action_clear_folder">Quitar carpeta</string>
+    <string name="backup_create_button">Crear respaldo ahora</string>
+    <string name="backup_creating">Creando respaldo…</string>
+    <string name="backup_created_toast">Respaldo creado en %1$s</string>
+    <string name="backup_error_toast">Error: %1$s</string>
+    <string name="backup_list_title">Respaldos disponibles</string>
+    <string name="backup_list_empty">No hay respaldos en la carpeta elegida</string>
+    <string name="backup_item_date">Creado: %1$s</string>
+    <string name="backup_item_size">Tamaño: %1$s</string>
+    <string name="action_delete_backup">Eliminar respaldo</string>
+    <string name="confirm_restore_title">Restaurar respaldo</string>
+    <string name="confirm_restore_message">Esto reemplazará TODA tu bóveda actual con el contenido del respaldo. La bóveda actual no se borra hasta validar el archivo. ¿Continuar?</string>
+    <string name="confirm_restore_warning">⚠️ Se detectaron avisos: %1$s. Revisa la vista previa antes de confirmar.</string>
+    <string name="confirm_delete_backup_title">Eliminar respaldo</string>
+    <string name="confirm_delete_backup_message">Se eliminará el respaldo «%1$s» permanentemente. ¿Continuar?</string>
+    <string name="backup_restore_same_vault">Restaurar en este teléfono (usa la bóveda desbloqueada)</string>
+    <string name="backup_restore_new_vault">Restaurar en otro teléfono (pide contraseña maestra)</string>
+    <string name="label_master_password_for_restore">Contraseña maestra</string>
+    <string name="backup_preview_title">Vista previa del respaldo</string>
+    <string name="backup_preview_created">Fecha: %1$s</string>
+    <string name="backup_preview_vault_id">ID de bóveda: %1$s</string>
+    <string name="backup_preview_items">Elementos totales: %1$d</string>
+    <string name="backup_preview_active">Elementos activos: %1$d</string>
+    <string name="backup_preview_trashed">En papelera: %1$d</string>
+    <string name="backup_preview_favorites">Favoritos: %1$d</string>
+    <string name="backup_preview_folders">Carpetas: %1$d</string>
+    <string name="backup_preview_warning_orphans">%1$d elemento(s) sin carpeta válida</string>
+    <string name="backup_preview_warning_duplicates">%1$d id(s) duplicado(s)</string>
+    <string name="backup_no_folder_toast">Primero elige una carpeta de respaldos</string>
+    <string name="backup_vault_locked_toast">La bóveda debe estar desbloqueada</string>
+    <string name="backup_retention_title">Retención</string>
+    <string name="backup_retention_summary">Conservar los %1$d respaldos más recientes (por defecto 5)</string>
+    <string name="action_open_folder">Abrir carpeta</string>
+    <string name="backup_guide_title">Guía: mover respaldos fuera del teléfono</string>
+    <string name="backup_guide_text">Los respaldos se guardan en la carpeta que elijas (p. ej., tu almacenamiento interno o una tarjeta SD). Para tener una copia fuera del teléfono:\n\n1. Conecta el teléfono al PC por USB.\n2. Copia los archivos .apbk de la carpeta elegida a tu PC.\n3. O usa una app de archivos para enviarlos a otra ubicación (nube personal, otro dispositivo).\n\nLos archivos .apbk están cifrados: solo se abren con tu contraseña maestra.</string>
+    <string name="action_view_guide">Ver guía</string>
 </resources>

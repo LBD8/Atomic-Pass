@@ -347,6 +347,19 @@ object VaultManager {
     }
 
     /**
+     * Copia del blob «clave de bóveda envuelta con la contraseña maestra»
+     * (PBKDF2 + AES-GCM), para incrustarlo en los archivos de respaldo.
+     *
+     * Permite restaurar el respaldo en otro teléfono solo con la contraseña
+     * maestra, sin necesidad de conocerla al crear el respaldo.
+     * Devuelve null si la bóveda está bloqueada.
+     */
+    fun getPasswordWrappedVaultKeyBlob(): ByteArray? {
+        if (!isUnlocked()) return null
+        return wrappedWithPassword?.copyOf()
+    }
+
+    /**
      * Obtiene el helper de la base de datos SQLCipher.
      * Lanza excepción si está bloqueada.
      */

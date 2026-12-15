@@ -30,6 +30,7 @@ import local.atomicpass.security.VaultManager
 import local.atomicpass.ui.scanner.ScannerScreen
 import local.atomicpass.ui.theme.AtomicPassTheme
 import local.atomicpass.ui.vault.VaultViewModel
+import local.atomicpass.ui.vault.screens.BackupSettingsScreen
 import local.atomicpass.ui.vault.screens.TrashScreen
 import local.atomicpass.ui.vault.screens.VaultItemDetailScreen
 import local.atomicpass.ui.vault.screens.VaultItemEditorScreen
@@ -42,6 +43,7 @@ object VaultScreen {
     const val EDITOR = "vault_editor?itemId={itemId}"
     const val TRASH = "vault_trash"
     const val SCANNER = "scanner"
+    const val BACKUP_SETTINGS = "backup_settings"
 
     fun detail(itemId: String): String = "vault_detail/$itemId"
 
@@ -137,6 +139,9 @@ class MainActivity : FragmentActivity() {
                     },
                     onOpenTrash = {
                         navController.navigate(VaultScreen.TRASH)
+                    },
+                    onOpenBackupSettings = {
+                        navController.navigate(VaultScreen.BACKUP_SETTINGS)
                     }
                 )
             }
@@ -217,6 +222,14 @@ class MainActivity : FragmentActivity() {
                     onBack = {
                         navController.popBackStack()
                     }
+                )
+            }
+            composable(VaultScreen.BACKUP_SETTINGS) {
+                val backupManager = VaultDiContainer.getBackupManager(this@MainActivity, vaultManager)
+                BackupSettingsScreen(
+                    viewModel = vaultViewModel,
+                    backupManager = backupManager,
+                    onBack = { navController.popBackStack() }
                 )
             }
             composable("unlock") {

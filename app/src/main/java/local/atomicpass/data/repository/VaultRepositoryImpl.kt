@@ -221,6 +221,25 @@ class VaultRepositoryImpl private constructor(
         }
     }
 
+    override suspend fun getAllItemsIncludingTrashed(): List<VaultItem> {
+        return withContext(Dispatchers.IO) {
+            val db = readableDb()
+            val vaultKey = vaultManager.getVaultKey()
+            val cursor = db.query(
+                "SELECT * FROM vault_items ORDER BY created_at ASC"
+            )
+            try {
+                val items = mutableListOf<VaultItem>()
+                while (cursor.moveToNext()) {
+                    items.add(cursorToItem(cursor, vaultKey))
+                }
+                items
+            } finally {
+                cursor.close()
+            }
+        }
+    }
+
     override suspend fun toggleFavorite(id: String, isFavorite: Boolean) {
         withContext(Dispatchers.IO) {
             val db = writableDb()
@@ -304,6 +323,36 @@ class VaultRepositoryImpl private constructor(
                     arrayOf<Any?>(id)
                 )
                 db.delete("folders", "id = ?", arrayOf<String?>(id))
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+        }
+    }
+
+    override suspend fun replaceAll(folders: List<Folder>, items: List<VaultItem>) {
+        withContext(Dispatchers.IO) {
+            val db = writableDb()
+            // Transaccional: o se restaura todo o no se cambia nada.
+            db.beginTransaction()
+            try {
+                db.delete("vault_items", null, arrayOf<String?>())
+                db.delete("folders", null, arrayOf<String?>())
+
+                for (folder in folders) {
+                    val values = ContentValues().apply {
+                        put("id", folder.id)
+                        put("name", folder.name)
+                        put("sort_order", folder.sortOrder)
+                        put("created_at", folder.createdAt)
+                    }
+                    db.insert("folders", SQLiteDatabase.CONFLICT_REPLACE, values)
+                }
+
+                for (item in items) {
+                    db.insert("vault_items", SQLiteDatabase.CONFLICT_REPLACE, contentValues(item))
+                }
+
                 db.setTransactionSuccessful()
             } finally {
                 db.endTransaction()

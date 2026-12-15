@@ -7,13 +7,13 @@ Estado actualizado para retomar el proyecto en otra sesión.
 ## Estado general
 
 - Plan aprobado por el usuario.
-- Fases 0, 1, 2, 3 y 4 terminadas y confirmadas.
-- Fase 5 (Generador): código completo, compilación, pruebas y lint en verde.
-- Pendiente: prueba de fase 5 en el teléfono y confirmación del usuario.
+- Fases 0, 1, 2, 3, 4 y 5 terminadas y confirmadas.
+- Fase 6 (Respaldo y restauración): código completo, compilación, pruebas y lint en verde.
+- Pendiente: prueba de fase 6 en el teléfono y confirmación del usuario.
 
 ## Fase actual
 
-**Fase 5 — Generador.**
+**Fase 6 — Respaldo y restauración.**
 
 ### Fase 4 — TOTP y QR (código completo)
 
@@ -281,6 +281,48 @@ TOTP RFC 6238 con vectores oficiales en verde (51 pruebas en core:crypto), parse
 - El estimador de fortaleza es **heurístico y didáctico** — nunca se presenta como certificación de seguridad.
 - La generación de frases no añade entropía por capitalización ni separador (son transformaciones conocidas); solo el azar en la elección de palabras y el dígito final opcional cuentan.
 
+### 2026-12-15 — Fase 6 (código completo)
+
+**Núcleo criptográfico (`core:crypto`, Kotlin puro):**
+
+- `BackupFile.kt` — Formato de archivo versionado (`APBK` magic, versión 1).
+  - Cada archivo genera una **clave aleatoria propia (DEK, 256 bits)**.
+  - Payload JSON (carpetas + elementos con `VaultPayload`) cifrado con AES-256-GCM bajo la DEK.
+  - La DEK se envuelve con la **clave de bóveda** (ruta rápida: restauración en este teléfono con bóveda desbloqueada).
+  - El archivo **incrusta la clave de bóveda envuelta con la contraseña maestra** (blob PBKDF2 existente), permitiendo restauración en otro teléfono solo con la contraseña maestra.
+  - AAD incluye la cabecera en ambos niveles (DEK y payload) para evitar intercambio de bloques entre archivos.
+  - Escritura atómica: archivo temporal `.tmp` + `rename` vía SAF.
+- **Pruebas nuevas: 12 en verde** (ida y vuelta con VK y contraseña, cabecera legible sin descifrar, rechazo de contraseña/VK incorrecta, manipulación de payload/cabecera, archivo truncado, magic/versión inválidos, nonces/claves propios por archivo, respaldo vacío).
+
+**Aplicación:**
+
+- `BackupManager` — Orquesta creación, listado SAF, validación, restauración y retención (5 por defecto).
+  - Carpeta de respaldos elegida con **SAF** (`ACTION_OPEN_DOCUMENT_TREE`), permisos persistidos.
+  - `createBackup()`: requiere bóveda desbloqueada, usa `VaultManager.getPasswordWrappedVaultKeyBlob()`.
+  - `validateBackup(uri, password?)`: devuelve `RestorePreview` (conteos, avisos de huérfanos/duplicados).
+  - `restoreBackup(uri, password?)`: reemplazo transaccional `repository.replaceAll()` — la bóveda actual no se toca hasta validar.
+  - Retención automática tras cada creación (borra los más antiguos).
+- `BackupDataMapper` — Conversión pura dominio ↔ respaldo con validación (`RestorePreview`).
+  - **Pruebas: 5 en verde** (mapeo ida y vuelta, vista previa, huérfanos, duplicados, vacío).
+- UI: `BackupSettingsScreen` accesible desde la lista (icono ☁️ en TopAppBar).
+  - Sección carpeta SAF (elegir/abrir/quitar).
+  - Botón "Crear respaldo ahora" con indicador de carga.
+  - Lista de respaldos con fecha, tamaño, botones "Restaurar" / "Eliminar".
+  - Diálogo de restauración con vista previa, modo "este teléfono" (VK) vs "otro teléfono" (contraseña maestra), avisos visibles.
+  - Diálogo confirmación eliminación de respaldo individual.
+  - Sección retención (5 por defecto) y guía para sacar respaldos del teléfono.
+- Integración en `VaultListScreen` y navegación (`backup_settings`).
+
+**Seguridad del manifiesto:** sin cambios. APK verificado: `CAMERA`, `USE_BIOMETRIC`, `USE_FINGERPRINT`. Sin `INTERNET`.
+
+**Decisiones técnicas:**
+
+- La retención se aplica **tras** crear el respaldo (no antes), para no perder el recién creado si falla.
+- La restauración valida **antes** de tocar la bóveda actual (`repository.replaceAll` es transaccional).
+- El formato incrusta la VK envuelta con contraseña para permitir restauración offline en otro dispositivo.
+- Helper Java `BackupQueryHelper` evita problemas de resolución de sobrecargas `ContentResolver.query` en Kotlin.
+- `BackupFileHeader` legible sin descifrar para vista previa rápida.
+
 ## Fases
 
 | Fase | Estado |
@@ -290,8 +332,8 @@ TOTP RFC 6238 con vectores oficiales en verde (51 pruebas en core:crypto), parse
 | 2. Contraseña maestra, biometría y bloqueo | Terminada |
 | 3. Bóveda y sistema de diseño | Terminada |
 | 4. TOTP y QR | Terminada |
-| 5. Generador | En curso — código completo, pendiente de prueba en el teléfono |
-| 6. Respaldo y restauración | Pendiente |
+| 5. Generador | Terminada |
+| 6. Respaldo y restauración | En curso — código completo, pendiente de prueba en el teléfono |
 | 7. Importación y exportación | Pendiente |
 | 8. Autocompletado | Pendiente |
 | 9. Pulido, rendimiento y accesibilidad | Pendiente |

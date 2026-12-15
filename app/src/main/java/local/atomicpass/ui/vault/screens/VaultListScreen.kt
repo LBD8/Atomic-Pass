@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
@@ -56,6 +57,7 @@ fun VaultListScreen(
     onItemClick: (String) -> Unit,
     onCreate: () -> Unit,
     onOpenTrash: () -> Unit,
+    onOpenBackupSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -90,6 +92,12 @@ fun VaultListScreen(
                         Icon(
                             imageVector = Icons.Filled.CreateNewFolder,
                             contentDescription = stringResource(R.string.action_add_folder)
+                        )
+                    }
+                    IconButton(onClick = onOpenBackupSettings) {
+                        Icon(
+                            imageVector = Icons.Filled.Backup,
+                            contentDescription = stringResource(R.string.backup_title)
                         )
                     }
                     IconButton(onClick = onOpenTrash) {

@@ -42,6 +42,12 @@ interface VaultRepository {
     suspend fun getTrashedItems(): List<VaultItem>
 
     /**
+     * Obtiene todos los elementos, incluidos los de la papelera.
+     * Usado para exportar la bóveda completa a un respaldo.
+     */
+    suspend fun getAllItemsIncludingTrashed(): List<VaultItem>
+
+    /**
      * Marca/desmarca como favorito.
      */
     suspend fun toggleFavorite(id: String, isFavorite: Boolean)
@@ -63,4 +69,12 @@ interface VaultRepository {
     suspend fun getAllFolders(): List<Folder>
 
     suspend fun deleteFolder(id: String)
+
+    /**
+     * Reemplaza todo el contenido de la bóveda (carpetas y elementos) en una
+     * única transacción. Se usa para restaurar un respaldo tras validar su
+     * contenido: la bóveda actual no se toca hasta que la restauración
+     * esté confirmada y validada.
+     */
+    suspend fun replaceAll(folders: List<Folder>, items: List<VaultItem>)
 }
