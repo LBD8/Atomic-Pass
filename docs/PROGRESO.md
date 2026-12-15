@@ -323,6 +323,19 @@ TOTP RFC 6238 con vectores oficiales en verde (51 pruebas en core:crypto), parse
 - Helper Java `BackupQueryHelper` evita problemas de resolución de sobrecargas `ContentResolver.query` en Kotlin.
 - `BackupFileHeader` legible sin descifrar para vista previa rápida.
 
+### Corrección tras primera prueba de la fase 6 (usuario en el teléfono)
+
+La selección de carpeta funcionaba pero **crear respaldo fallaba**. Causas encontradas y corregidas:
+
+1. **SAF: tree URI pasado a `createDocument`.** El selector devuelve un *tree URI*, pero `DocumentsContract.createDocument` exige un *document URI* del directorio padre; el proveedor lanzaba `IllegalArgumentException`. Corregido convirtiendo con `buildDocumentUriUsingTree(treeUri, getTreeDocumentId(treeUri))`.
+2. **Retención no implementada** (stub de compilación). Ahora usa `BackupQueryHelper` (Java): lista por prefijo de nombre (no por mime, más robusto entre proveedores), orden por nombre descendente (timestamp fijo → orden cronológico) y borra lo que exceda 5. Se ejecuta **después** de crear, así que nunca borra el recién creado.
+3. **Toast de éxito con nombre vacío**: se formateaba el string con `""` y luego se intentaba sustituir el placeholder inexistente. Ahora los mensajes se resuelven con `stringResource` en composición (lint exige conciencia de configuración) y el snackbar se dispara al cambiar el mensaje.
+4. **Selección de carpeta migrada a `ActivityResultContracts.OpenDocumentTree`** (antes intent manual sin flags). Persistencia de permiso con `takePersistableUriPermission` best-effort.
+5. **Nombre de archivo con milisegundos** (`atomicpass_yyyyMMdd_HHmmss_SSS_v1.apbk`): evita colisiones y hace cronológico el orden lexicográfico.
+6. **Rename con fallback**: si el proveedor no soporta `renameDocument`, se escribe directamente al nombre final (bytes completos en una sola operación; un archivo truncado sería rechazado por GCM al leerlo).
+7. **La lista de respaldos se refresca** al crear/eliminar (clave de re-composición sobre el estado del gestor).
+8. Mensajes de error claros: carpeta inaccesible, sin permiso, fallo de escritura, etc.
+
 ## Fases
 
 | Fase | Estado |

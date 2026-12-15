@@ -45,14 +45,15 @@ public final class BackupQueryHelper {
 
         Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(folderUri, DocumentsContract.getTreeDocumentId(folderUri));
 
-        // Usar la API obsoleta con @SuppressWarnings en Java no tiene el problema de Kotlin
+        // Sin filtro de selección: se filtra por prefijo de nombre en código,
+        // porque algunos proveedores no respetan el filtro de mime.
         @SuppressWarnings("deprecation")
         Cursor cursor = contentResolver.query(
             childrenUri,
             projection,
-            DocumentsContract.Document.COLUMN_MIME_TYPE + " = ?",
-            new String[]{"application/octet-stream"},
-            DocumentsContract.Document.COLUMN_LAST_MODIFIED + " DESC"
+            null,
+            null,
+            null
         );
 
         if (cursor == null) {
@@ -68,6 +69,9 @@ public final class BackupQueryHelper {
                 String name = cursor.getString(cursor.getColumnIndexOrThrow(
                     DocumentsContract.Document.COLUMN_DISPLAY_NAME
                 ));
+                if (id == null || name == null || !name.startsWith("atomicpass_")) {
+                    continue;
+                }
                 long size = cursor.getLong(cursor.getColumnIndexOrThrow(
                     DocumentsContract.Document.COLUMN_SIZE
                 ));
@@ -77,6 +81,9 @@ public final class BackupQueryHelper {
                 Uri docUri = DocumentsContract.buildDocumentUriUsingTree(folderUri, id);
                 result.add(new BackupFileInfo(docUri, name, size, lastModified));
             }
+            // Orden por nombre descendente: el timestamp fijo dentro del nombre
+            // hace que el orden lexicográfico sea cronológico (nuevo primero).
+            result.sort((a, b) -> b.name.compareTo(a.name));
             return result;
         } finally {
             cursor.close();

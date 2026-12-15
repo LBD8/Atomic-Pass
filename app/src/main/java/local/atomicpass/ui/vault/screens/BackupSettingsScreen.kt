@@ -98,47 +98,40 @@ fun BackupSettingsScreen(
     var showDeleteBackupDialog by remember { mutableStateOf(false) }
     var backupToDelete by remember { mutableStateOf<Uri?>(null) }
     var showGuideDialog by remember { mutableStateOf(false) }
-    val activity = (context as Activity)
 
-    // Selector SAF
+    // Selector SAF de carpeta: OpenDocumentTree devuelve tree URI y permite
+    // pedir permiso persistente en la respuesta.
     val pickFolderLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        backupManager.handlePickFolderResult(result.resultCode, result.data)
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            backupManager.onFolderPicked(uri)
+        }
     }
 
     // Observar estado del BackupManager
     val backupState by backupManager.state.collectAsState()
 
-    // Mostrar Snackbars según estado
-    val successMsg = stringResource(R.string.backup_created_toast, "")
-    val errorMsgPrefix = stringResource(R.string.backup_error_toast, "")
-    val folderSelectedMsg = stringResource(R.string.backup_folder_summary)
+    // Mensajes pre-resueltos para usar dentro de corrutinas y onClick
+    // (stringResource solo es válido en contexto @Composable).
     val noFolderMsg = stringResource(R.string.backup_no_folder_toast)
     val vaultLockedMsg = stringResource(R.string.backup_vault_locked_toast)
     val deleteErrorMsg = stringResource(R.string.backup_error_toast, "No se pudo eliminar")
 
-    LaunchedEffect(backupState) {
-        val state = backupState
-        when (state) {
-            is BackupState.Success -> {
-                val uri = state.uri
-                snackbarHostState.showSnackbar(
-                    message = successMsg.replace("%1\$s", uri.lastPathSegment ?: "")
-                )
-            }
-            is BackupState.Error -> {
-                snackbarHostState.showSnackbar(
-                    message = errorMsgPrefix.replace("%1\$s", state.message)
-                )
-            }
-            is BackupState.FolderSelected -> {
-                snackbarHostState.showSnackbar(
-                    message = folderSelectedMsg
-                )
-            }
-            else -> { /* Idle, Creating, Restoring: no hay snackbar */ }
-        }
+    // Mostrar Snackbars según estado. El mensaje se resuelve en composición
+    // (stringResource es consciente de la configuración) y el snackbar se
+    // dispara cuando ese mensaje cambia.
+    val snackbarMessage: String? = when (val state = backupState) {
+        is BackupState.Success -> stringResource(
+            R.string.backup_created_toast, state.uri.lastPathSegment ?: ""
+        )
+        is BackupState.Error -> stringResource(R.string.backup_error_toast, state.message)
+        is BackupState.FolderSelected -> stringResource(R.string.backup_folder_summary)
+        else -> null
+    }
+
+    LaunchedEffect(snackbarMessage) {
+        snackbarMessage?.let { snackbarHostState.showSnackbar(it) }
     }
 
     val folderUri = backupManager.getBackupFolderUri()
@@ -194,7 +187,7 @@ fun BackupSettingsScreen(
                             )
                         }
                         if (folderUri != null) {
-                            IconButton(onClick = { pickFolderLauncher.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)) }) {
+                            IconButton(onClick = { pickFolderLauncher.launch(null) }) {
                                 Icon(
                                     imageVector = Icons.Filled.FolderOpen,
                                     contentDescription = stringResource(R.string.action_open_folder)
@@ -208,7 +201,7 @@ fun BackupSettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Button(
-                            onClick = { pickFolderLauncher.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)) },
+                            onClick = { pickFolderLauncher.launch(null) },
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(
@@ -335,6 +328,7 @@ fun BackupSettingsScreen(
                             context = context,
                             sdf = sdf,
                             backupManager = backupManager,
+                            refreshKey = backupState,
                             onRestoreClick = { uri, preview ->
                                 selectedBackupUri = uri
                                 restorePreview = preview
@@ -554,6 +548,7 @@ private fun BackupListContent(
     context: android.content.Context,
     sdf: SimpleDateFormat,
     backupManager: BackupManager,
+    refreshKey: BackupState,
     onRestoreClick: (Uri, RestorePreview) -> Unit,
     onDeleteClick: (Uri) -> Unit
 ) {
@@ -561,7 +556,7 @@ private fun BackupListContent(
     val backupsState = remember { mutableStateOf<List<BackupFileInfo>>(emptyList()) }
     val loading = remember { mutableStateOf(false) }
 
-    LaunchedEffect(folderUri) {
+    LaunchedEffect(folderUri, refreshKey) {
         loading.value = true
         scope.launch(Dispatchers.IO) {
             val list = BackupQueryHelper.listBackups(context, folderUri)
@@ -579,7 +574,7 @@ private fun BackupListContent(
         }
     } else if (backupsState.value.isEmpty()) {
         Text(
-            stringResource(R.string.backup_list_empty, context),
+            stringResource(R.string.backup_list_empty),
             style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
             color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(16.dp)
