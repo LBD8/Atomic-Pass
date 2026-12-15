@@ -8,6 +8,7 @@ package local.atomicpass.crypto
  */
 object FormatVersion {
     const val VAULT_KEY_WRAPPER = 1
+    const val PAYLOAD = 1
     const val BACKUP_FILE = 1
     const val EXPORT_FILE = 1
 }

@@ -1,14 +1,14 @@
 package local.atomicpass.domain.model
 
+import local.atomicpass.crypto.VaultPayload
 import java.util.UUID
 
 /**
  * Elemento de la bóveda: inicio de sesión, nota, tarjeta, etc.
  *
- * Todos los campos secretos (contraseña, semilla TOTP, notas, URLs, campos
- * personalizados) se almacenan cifrados a nivel de campo con AES-GCM. Este
- * modelo solo contiene los metadatos no secretos que pueden consultarse en
- * Room para búsquedas instantáneas.
+ * El contenido secreto vive en [payload] (contraseña, semilla TOTP, y en el
+ * futuro notas y campos personalizados). En disco se guarda cifrado a nivel
+ * de campo con AES-GCM, además del cifrado global de SQLCipher.
  */
 data class VaultItem(
     val id: String = UUID.randomUUID().toString(),
@@ -20,8 +20,7 @@ data class VaultItem(
     val isTrashed: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     val modifiedAt: Long = System.currentTimeMillis(),
-    val encryptedPayload: ByteArray = ByteArray(0),
-    val payloadVersion: Int = 1
+    val payload: VaultPayload = VaultPayload()
 )
 
 /**

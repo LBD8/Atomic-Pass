@@ -3,6 +3,10 @@ package local.atomicpass.data.repository
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import local.atomicpass.crypto.FormatVersion
+import local.atomicpass.crypto.VaultPayload
+import local.atomicpass.crypto.VaultPayloadCodec
+import local.atomicpass.data.payload.FieldPayloadCrypto
 import local.atomicpass.domain.model.Folder
 import local.atomicpass.domain.model.VaultItem
 import local.atomicpass.domain.model.VaultItemSearchResult
@@ -37,25 +41,57 @@ class VaultRepositoryImpl private constructor(
     private fun readableDb() =
         vaultManager.getDatabaseHelper(context).getReadableDatabaseWithKey()
 
+    /**
+     * Columnas de un elemento con el payload codificado y cifrado a nivel de
+     * campo (AES-GCM con clave derivada de la clave de bóveda y AAD del id).
+     */
+    private fun contentValues(item: VaultItem): ContentValues {
+        val blob = FieldPayloadCrypto.encrypt(
+            vaultKey = vaultManager.getVaultKey(),
+            itemId = item.id,
+            plaintext = VaultPayloadCodec.encode(item.payload)
+        )
+        return ContentValues().apply {
+            put("id", item.id)
+            put("title", item.title)
+            put("domain", item.domain)
+            put("username", item.username)
+            put("folder_id", item.folderId)
+            put("is_favorite", if (item.isFavorite) 1 else 0)
+            put("is_trashed", if (item.isTrashed) 1 else 0)
+            put("created_at", item.createdAt)
+            put("modified_at", item.modifiedAt)
+            put("encrypted_payload", blob)
+            put("payload_version", FormatVersion.PAYLOAD)
+        }
+    }
+
+    /**
+     * Convierte un blob almacenado en [VaultPayload].
+     *
+     * Orden de interpretación:
+     * 1. AES-GCM (cifrado de campo) + JSON versionado.
+     * 2. JSON versionado sin cifrar (no debería existir; por seguridad).
+     * 3. Legado: contraseña en UTF-8 plano de filas anteriores a la fase 4.
+     */
+    private fun blobToPayload(id: String, blob: ByteArray, vaultKey: ByteArray): VaultPayload {
+        return try {
+            VaultPayloadCodec.decode(FieldPayloadCrypto.decrypt(vaultKey, id, blob))
+        } catch (e: Exception) {
+            try {
+                VaultPayloadCodec.decode(blob)
+            } catch (e2: Exception) {
+                VaultPayloadCodec.decodeLegacy(blob)
+            }
+        }
+    }
+
     override suspend fun saveItem(item: VaultItem): String {
         return withContext(Dispatchers.IO) {
             val db = writableDb()
             val id = item.id
-            val values = ContentValues().apply {
-                put("id", id)
-                put("title", item.title)
-                put("domain", item.domain)
-                put("username", item.username)
-                put("folder_id", item.folderId)
-                put("is_favorite", if (item.isFavorite) 1 else 0)
-                put("is_trashed", if (item.isTrashed) 1 else 0)
-                put("created_at", item.createdAt)
-                put("modified_at", item.modifiedAt)
-                put("encrypted_payload", item.encryptedPayload)
-                put("payload_version", item.payloadVersion)
-            }
             // Upsert: si el ID ya existe se reemplaza, dejando estado consistente.
-            db.insert("vault_items", SQLiteDatabase.CONFLICT_REPLACE, values)
+            db.insert("vault_items", SQLiteDatabase.CONFLICT_REPLACE, contentValues(item))
             id
         }
     }
@@ -63,21 +99,10 @@ class VaultRepositoryImpl private constructor(
     override suspend fun updateItem(item: VaultItem) {
         withContext(Dispatchers.IO) {
             val db = writableDb()
-            val values = ContentValues().apply {
-                put("title", item.title)
-                put("domain", item.domain)
-                put("username", item.username)
-                put("folder_id", item.folderId)
-                put("is_favorite", if (item.isFavorite) 1 else 0)
-                put("is_trashed", if (item.isTrashed) 1 else 0)
-                put("modified_at", item.modifiedAt)
-                put("encrypted_payload", item.encryptedPayload)
-                put("payload_version", item.payloadVersion)
-            }
             db.update(
                 "vault_items",
                 SQLiteDatabase.CONFLICT_ABORT,
-                values,
+                contentValues(item),
                 "id = ?",
                 arrayOf<String?>(item.id)
             )
@@ -87,12 +112,13 @@ class VaultRepositoryImpl private constructor(
     override suspend fun getItemById(id: String): VaultItem? {
         return withContext(Dispatchers.IO) {
             val db = readableDb()
+            val vaultKey = vaultManager.getVaultKey()
             val cursor = db.query(
                 "SELECT * FROM vault_items WHERE id = ?",
                 arrayOf<Any?>(id)
             )
             try {
-                if (cursor.moveToFirst()) cursorToItem(cursor) else null
+                if (cursor.moveToFirst()) cursorToItem(cursor, vaultKey) else null
             } finally {
                 cursor.close()
             }
@@ -102,6 +128,7 @@ class VaultRepositoryImpl private constructor(
     override suspend fun getAllItems(folderId: String?): List<VaultItem> {
         return withContext(Dispatchers.IO) {
             val db = readableDb()
+            val vaultKey = vaultManager.getVaultKey()
             val sql = if (folderId != null) {
                 "SELECT * FROM vault_items WHERE is_trashed = 0 AND folder_id = ? ORDER BY modified_at DESC"
             } else {
@@ -115,7 +142,7 @@ class VaultRepositoryImpl private constructor(
             try {
                 val items = mutableListOf<VaultItem>()
                 while (cursor.moveToNext()) {
-                    items.add(cursorToItem(cursor))
+                    items.add(cursorToItem(cursor, vaultKey))
                 }
                 items
             } finally {
@@ -127,6 +154,7 @@ class VaultRepositoryImpl private constructor(
     override suspend fun searchItems(query: String, folderId: String?): VaultItemSearchResult {
         return withContext(Dispatchers.IO) {
             val db = readableDb()
+            val vaultKey = vaultManager.getVaultKey()
             val likeQuery = "%$query%"
             val sql: String
             val args: Array<Any?>
@@ -134,18 +162,18 @@ class VaultRepositoryImpl private constructor(
                 sql = "SELECT * FROM vault_items WHERE is_trashed = 0 AND folder_id = ? " +
                     "AND (title LIKE ? OR domain LIKE ? OR username LIKE ?) " +
                     "ORDER BY modified_at DESC"
-                args = arrayOf<Any?>(folderId, likeQuery, likeQuery, likeQuery)
+                args = arrayOf(folderId, likeQuery, likeQuery, likeQuery)
             } else {
                 sql = "SELECT * FROM vault_items WHERE is_trashed = 0 " +
                     "AND (title LIKE ? OR domain LIKE ? OR username LIKE ?) " +
                     "ORDER BY modified_at DESC"
-                args = arrayOf<Any?>(likeQuery, likeQuery, likeQuery)
+                args = arrayOf(likeQuery, likeQuery, likeQuery)
             }
             val cursor = db.query(sql, args)
             try {
                 val items = mutableListOf<VaultItem>()
                 while (cursor.moveToNext()) {
-                    items.add(cursorToItem(cursor))
+                    items.add(cursorToItem(cursor, vaultKey))
                 }
                 VaultItemSearchResult(items = items, totalCount = items.size)
             } finally {
@@ -157,6 +185,7 @@ class VaultRepositoryImpl private constructor(
     override suspend fun getFavoriteItems(): List<VaultItem> {
         return withContext(Dispatchers.IO) {
             val db = readableDb()
+            val vaultKey = vaultManager.getVaultKey()
             val cursor = db.query(
                 "SELECT * FROM vault_items WHERE is_trashed = 0 AND is_favorite = 1 " +
                     "ORDER BY modified_at DESC"
@@ -164,7 +193,7 @@ class VaultRepositoryImpl private constructor(
             try {
                 val items = mutableListOf<VaultItem>()
                 while (cursor.moveToNext()) {
-                    items.add(cursorToItem(cursor))
+                    items.add(cursorToItem(cursor, vaultKey))
                 }
                 items
             } finally {
@@ -176,13 +205,14 @@ class VaultRepositoryImpl private constructor(
     override suspend fun getTrashedItems(): List<VaultItem> {
         return withContext(Dispatchers.IO) {
             val db = readableDb()
+            val vaultKey = vaultManager.getVaultKey()
             val cursor = db.query(
                 "SELECT * FROM vault_items WHERE is_trashed = 1 ORDER BY modified_at DESC"
             )
             try {
                 val items = mutableListOf<VaultItem>()
                 while (cursor.moveToNext()) {
-                    items.add(cursorToItem(cursor))
+                    items.add(cursorToItem(cursor, vaultKey))
                 }
                 items
             } finally {
@@ -281,12 +311,15 @@ class VaultRepositoryImpl private constructor(
         }
     }
 
-    private fun cursorToItem(cursor: android.database.Cursor): VaultItem {
+    private fun cursorToItem(cursor: android.database.Cursor, vaultKey: ByteArray): VaultItem {
         val getString = { index: Int ->
             if (cursor.isNull(index)) null else cursor.getString(index)
         }
+        val id = getString(cursor.getColumnIndexOrThrow("id")) ?: ""
+        val blob = cursor.getBlob(cursor.getColumnIndexOrThrow("encrypted_payload")) ?: ByteArray(0)
+
         return VaultItem(
-            id = getString(cursor.getColumnIndexOrThrow("id")) ?: "",
+            id = id,
             title = getString(cursor.getColumnIndexOrThrow("title")) ?: "",
             domain = getString(cursor.getColumnIndexOrThrow("domain")),
             username = getString(cursor.getColumnIndexOrThrow("username")),
@@ -295,8 +328,7 @@ class VaultRepositoryImpl private constructor(
             isTrashed = cursor.getInt(cursor.getColumnIndexOrThrow("is_trashed")) == 1,
             createdAt = cursor.getLong(cursor.getColumnIndexOrThrow("created_at")),
             modifiedAt = cursor.getLong(cursor.getColumnIndexOrThrow("modified_at")),
-            encryptedPayload = cursor.getBlob(cursor.getColumnIndexOrThrow("encrypted_payload")) ?: ByteArray(0),
-            payloadVersion = cursor.getInt(cursor.getColumnIndexOrThrow("payload_version"))
+            payload = blobToPayload(id, blob, vaultKey)
         )
     }
 

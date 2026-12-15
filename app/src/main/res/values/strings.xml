@@ -65,4 +65,24 @@
     <string name="empty_domain">Sin dominio</string>
     <string name="empty_username">Sin usuario</string>
     <string name="password_mask" translatable="false">••••••••</string>
+
+    <!-- Fase 4: TOTP y QR -->
+    <string name="action_add_totp">Añadir código TOTP</string>
+    <string name="totp_section">TOTP</string>
+    <string name="totp_secret">Semilla (Base32)</string>
+    <string name="totp_algorithm">Algoritmo</string>
+    <string name="totp_digits">Dígitos</string>
+    <string name="totp_period">Periodo (segundos)</string>
+    <string name="totp_expires_in">Caduca en %1$d s</string>
+    <string name="action_scan_qr">Escanear código QR</string>
+    <string name="scanner_title">Escanear código QR</string>
+    <string name="scanner_hint">Apunta la cámara al código QR. Solo se aceptan URI otpauth://totp.</string>
+    <string name="scanner_permission_rationale">La cámara se usa solo para leer códigos QR en memoria. No se guarda ninguna imagen.</string>
+    <string name="action_grant_camera">Conceder permiso de cámara</string>
+    <string name="action_from_image">Elegir imagen con QR</string>
+    <string name="error_invalid_qr">El código QR no contiene una URI otpauth válida</string>
+    <string name="error_no_qr_in_image">No se encontró un código QR válido en la imagen</string>
+    <string name="error_invalid_seed">Semilla TOTP inválida</string>
+    <string name="error_invalid_totp_params">Parámetros TOTP inválidos (periodo entre 15 y 300 segundos)</string>
+    <string name="error_camera_unavailable">No se pudo iniciar la cámara</string>
 </resources>

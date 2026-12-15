@@ -1,11 +1,11 @@
 plugins {
     kotlin("jvm")
+    alias(libs.plugins.kotlin.serialization)
 }
 
 dependencies {
-    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
+    implementation(libs.bouncy.castle)
+    implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)
 }
-
-

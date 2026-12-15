@@ -1,5 +1,7 @@
 package local.atomicpass.ui.vault.screens
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,20 +15,27 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import local.atomicpass.R
+import local.atomicpass.crypto.OtpAlgorithm
+import local.atomicpass.crypto.Totp
 import local.atomicpass.domain.model.VaultItem
 
 @Composable
@@ -70,6 +79,79 @@ fun VaultItemDetailScreen(
             }
         )
 
+        // Código TOTP: visible (es efímero, no secreto); la semilla nunca.
+        item.payload.totp?.let { totp ->
+            val invalidSeedText = stringResource(R.string.error_invalid_seed)
+            var code by remember(totp) { mutableStateOf("······") }
+            var progress by remember(totp) {
+                mutableFloatStateOf(1f)
+            }
+
+            LaunchedEffect(totp) {
+                val secret = runCatching { Totp.validateSecret(totp.secretBase32) }
+                    .getOrNull()
+                val algorithm = runCatching {
+                    OtpAlgorithm.fromName(totp.algorithm)
+                }.getOrDefault(OtpAlgorithm.SHA1)
+
+                while (true) {
+                    if (secret != null) {
+                        val now = System.currentTimeMillis()
+                        code = Totp.totp(
+                            secret = secret,
+                            timeMillis = now,
+                            periodSeconds = totp.periodSeconds,
+                            algorithm = algorithm,
+                            digits = totp.digits
+                        )
+                        progress = Totp.remainingSeconds(now, totp.periodSeconds)
+                            .toFloat() / totp.periodSeconds
+                    } else {
+                        code = invalidSeedText
+                        progress = 0f
+                    }
+                    delay(500)
+                }
+            }
+
+            val animatedProgress by animateFloatAsState(
+                targetValue = progress,
+                animationSpec = tween(300),
+                label = "totpProgress"
+            )
+
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp)
+                ) {
+                    Text(
+                        text = code,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    LinearProgressIndicator(
+                        progress = { animatedProgress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.totp_expires_in,
+                            (animatedProgress * totp.periodSeconds).toInt()
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+            }
+        }
+
         Card(
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
         ) {
@@ -102,7 +184,7 @@ fun VaultItemDetailScreen(
             // Revelación controlada: oculta por defecto.
             Text(
                 text = if (showPassword) {
-                    String(item.encryptedPayload, Charsets.UTF_8)
+                    item.payload.password
                 } else {
                     stringResource(R.string.password_mask)
                 },

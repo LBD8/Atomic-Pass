@@ -7,16 +7,46 @@ Estado actualizado para retomar el proyecto en otra sesión.
 ## Estado general
 
 - Plan aprobado por el usuario.
-- Fase 0 terminada y confirmada.
-- Fase 1 terminada y confirmada.
-- Fase 2 terminada y confirmada.
-- Fase 3: código completo, compilación, pruebas y lint en verde.
-- Corrección crítica de la fase 2 aplicada (creación de bóveda, biometría con CryptoObject, SQLCipher real).
-- Pendiente: prueba de creación de bóveda y desbloqueo en el teléfono, y commit de cierre de la fase 3.
+- Fases 0, 1, 2 y 3 terminadas y confirmadas.
+- Fase 4 (TOTP y QR): código completo, compilación, pruebas (vectores RFC) y lint en verde.
+- Pendiente: prueba de fase 4 en el teléfono y confirmación del usuario.
 
 ## Fase actual
 
-**Fase 3 — Bóveda y sistema de diseño.**
+**Fase 4 — TOTP y QR.**
+
+### Fase 4 — TOTP y QR (código completo)
+
+**Núcleo criptográfico (`core:crypto`, Kotlin puro):**
+
+- `Totp.kt` — HOTP (RFC 4226) + TOTP (RFC 6238) con HMAC-SHA1/SHA256/SHA512, 6 u 8 dígitos, periodo configurable (15–300 s), semilla mínima de 80 bits. Nunca genera código con parámetros inválidos.
+- `Base32.kt` — decodificador estricto RFC 4648 (acepta separadores visuales, relleno opcional y minúsculas normalizadas).
+- `OtpauthUri.kt` — parser estricto de `otpauth://totp` (solo tipo totp; rechaza secretos, dígitos, periodos y algoritmos inválidos; extrae emisor de la etiqueta).
+- `VaultPayload.kt` — payload versionado del elemento (contraseña + TOTP opcional) con Kotlin Serialization; rechaza versiones desconocidas e ignora campos futuros.
+- **Pruebas: 51 en verde**, incluidos los vectores oficiales RFC 4226 (10) y RFC 6238 (SHA-1/256/512, 6×3), y pruebas negativas obligatorias.
+
+**Aplicación:**
+
+- **Cifrado a nivel de campo**: el payload se guarda cifrado con AES-GCM usando una clave HKDF derivada de la clave de bóveda (etiqueta `atomic-pass/field/payload/v1`) y AAD vinculado al id del elemento. Se cumple así la decisión de plan que posponía el cifrado de campo: las semillas TOTP nunca están en claro en disco, ni siquiera dentro de SQLCipher. Los elementos antiguos (fase 3) se leen con un fallback de migración y se recodifican al guardar.
+- Editor: sección TOTP opcional con semilla (Base32), algoritmo (SHA-1/256/512), dígitos (6/8) y periodo; validación estricta antes de guardar.
+- Detalle: código TOTP en vivo con cuenta regresiva animada y barra de progreso.
+- Escáner QR (`ScannerScreen`): CameraX (preview + análisis) con ZXing decodificado en memoria, permiso de cámara en tiempo de ejecución, aviso de privacidad, aceptación estricta de solo URI `otpauth://` y lectura de QR **desde imagen** de la galería.
+- Resultado del escáner devuelto al editor vía `savedStateHandle`.
+
+**Seguridad del manifiesto:**
+
+- Nuevo permiso: `CAMERA` (solo escáner). `uses-feature camera required=false`.
+- **`ACCESS_NETWORK_STATE` detectado en el manifiesto fusionado**: venía de `media3-common`, dependencia transitiva de `camera-view` vía `camera-video` (grabación, no se usa). Solución: exclusión de `camera-video`/`media3` en Gradle **y** `tools:node="remove"` del permiso como defensa permanente. APK verificado: solo `CAMERA`, `USE_BIOMETRIC`, `USE_FINGERPRINT`. Sin `INTERNET`.
+
+**Notas técnicas:**
+
+- `Hkdf.derive` en `core:crypto` intercambia los roles salt/ikm al llamar a Bouncy Castle. Es determinista y consistente con las claves ya envueltas (cambiarlo invalidaría la bóveda existente), y la salida sigue dependiendo del material secreto. No se toca; revisión pendiente en fase 10.
+- La copia del código TOTP al portapapeles (borrado diferido) es de fase 2/9 y queda pendiente.
+
+**Pendiente de la fase:**
+
+- Prueba en el teléfono: TOTP manual, escáner con QR de prueba, QR desde imagen.
+- Confirmación del usuario.
 
 ### Fase 3 — Bóveda y sistema de diseño (código completo)
 
@@ -177,6 +207,9 @@ Verificado el 2026-12-13:
 - Compose BOM: `2026.12.00`.
 - Material 3: `1.5.0`.
 - Material Icons Extended: `1.7.8` (metadatos oficiales de Google Maven; artefacto congelado).
+- CameraX: `1.7.0` (metadata oficial de Google Maven; se usa sin `camera-video`).
+- ZXing Core: `3.5.4` (Maven Central, artefacto puro Java sin servicios).
+- Kotlinx Serialization JSON: `1.13.0` (Maven Central).
 - Activity Compose: `1.13.0`.
 - Room: `2.8.5` (no usado aún; pendiente de fase posterior).
 - SQLCipher para Android: `4.21.0`, Community.
@@ -216,6 +249,10 @@ Creación de bóveda en el primer arranque, biometría con CryptoObject, SQLCiph
 
 Botón de guardar visible en el editor (layout con scroll), gestión de carpetas con eliminación transaccional, paleta Atómica completa en claro/oscuro, transiciones de navegación y estado vacío de la bóveda. Usuario confirmó: creación de bóveda, reingreso con contraseña y huella, y creación de carpetas.
 
+### 2026-12-14 — Fase 4 (código completo)
+
+TOTP RFC 6238 con vectores oficiales en verde (51 pruebas en core:crypto), parser estricto otpauth://, payload versionado con cifrado a nivel de campo AES-GCM, editor con TOTP y validación estricta, detalle con código en vivo y cuenta regresiva, escáner QR con CameraX + ZXing (cámara e imagen). Eliminado ACCESS_NETWORK_STATE inyectado por media3 (transitivo de camera-video).
+
 ## Fases
 
 | Fase | Estado |
@@ -223,8 +260,8 @@ Botón de guardar visible en el editor (layout con scroll), gestión de carpetas
 | 0. Entorno y “Hola mundo” | Terminada |
 | 1. Criptografía y base de datos | Terminada |
 | 2. Contraseña maestra, biometría y bloqueo | Terminada |
-| 3. Bóveda y sistema de diseño | En curso — código completo, pendiente de prueba en el teléfono |
-| 4. TOTP y QR | Pendiente |
+| 3. Bóveda y sistema de diseño | Terminada |
+| 4. TOTP y QR | En curso — código completo, pendiente de prueba en el teléfono |
 | 5. Generador | Pendiente |
 | 6. Respaldo y restauración | Pendiente |
 | 7. Importación y exportación | Pendiente |

@@ -27,6 +27,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import local.atomicpass.di.VaultDiContainer
 import local.atomicpass.security.VaultManager
+import local.atomicpass.ui.scanner.ScannerScreen
 import local.atomicpass.ui.theme.AtomicPassTheme
 import local.atomicpass.ui.vault.VaultViewModel
 import local.atomicpass.ui.vault.screens.TrashScreen
@@ -40,6 +41,7 @@ object VaultScreen {
     const val DETAIL = "vault_detail/{itemId}"
     const val EDITOR = "vault_editor?itemId={itemId}"
     const val TRASH = "vault_trash"
+    const val SCANNER = "scanner"
 
     fun detail(itemId: String): String = "vault_detail/$itemId"
 
@@ -174,6 +176,9 @@ class MainActivity : FragmentActivity() {
             ) { entry ->
                 val itemId = entry.arguments?.getString("itemId")
                 val itemToEdit = itemId?.let { id -> uiState.items.find { it.id == id } }
+                val pendingTotpUri by entry.savedStateHandle
+                    .getStateFlow("totp_uri", null as String?)
+                    .collectAsState()
                 VaultItemEditorScreen(
                     folders = uiState.folders,
                     onSave = { item ->
@@ -183,7 +188,27 @@ class MainActivity : FragmentActivity() {
                     onCancel = {
                         navController.popBackStack()
                     },
-                    initialItem = itemToEdit
+                    onScanQr = {
+                        navController.navigate(VaultScreen.SCANNER)
+                    },
+                    initialItem = itemToEdit,
+                    pendingTotpUri = pendingTotpUri,
+                    onTotpUriConsumed = {
+                        entry.savedStateHandle.remove<String>("totp_uri")
+                    }
+                )
+            }
+            composable(VaultScreen.SCANNER) {
+                ScannerScreen(
+                    onQrDecoded = { uri ->
+                        navController.previousBackStackEntry
+                            ?.savedStateHandle
+                            ?.set("totp_uri", uri)
+                        navController.popBackStack()
+                    },
+                    onClose = {
+                        navController.popBackStack()
+                    }
                 )
             }
             composable(VaultScreen.TRASH) {

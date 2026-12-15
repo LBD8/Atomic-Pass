@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Cámara: solo para leer códigos QR en memoria. Sin permisos de red. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- La app es offline: ningún componente debe declarar permisos de red,
+         ni siquiera de consulta (defensa frente a dependencias transitivas). -->
+    <uses-permission
+        android:name="android.permission.ACCESS_NETWORK_STATE"
+        tools:node="remove" />
+
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
 
     <application
         android:name=".AtomicPassApplication"
