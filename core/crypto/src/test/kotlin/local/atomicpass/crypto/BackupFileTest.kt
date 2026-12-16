@@ -212,4 +212,65 @@ class BackupFileTest {
 
         assertEquals(data, decoded)
     }
+
+    // -------------------------------------------------------------------
+    // Exportación cifrada con contraseña independiente (APBK v2)
+    // -------------------------------------------------------------------
+
+    private fun exportPassword(): CharArray = "contraseña-de-exportación-ficticia".toCharArray()
+
+    @Test
+    fun `exportación v2 round trip con contraseña independiente`() {
+        val data = sampleData()
+
+        val file = BackupFileCodec.encodeExport(data, exportPassword().copyOf())
+
+        assertEquals(FormatVersion.EXPORT_FILE, BackupFileCodec.readHeader(file).formatVersion)
+        val decoded = BackupFileCodec.decryptWithExportPassword(file, exportPassword().copyOf())
+        assertEquals(data, decoded)
+    }
+
+    @Test
+    fun `exportación v2 rechaza contraseña incorrecta`() {
+        val file = BackupFileCodec.encodeExport(sampleData(), exportPassword().copyOf())
+
+        assertThrows(IllegalArgumentException::class.java) {
+            BackupFileCodec.decryptWithExportPassword(file, "otra-contraseña".toCharArray())
+        }
+    }
+
+    @Test
+    fun `exportación v2 rechaza payload manipulado`() {
+        val file = BackupFileCodec.encodeExport(sampleData(), exportPassword().copyOf())
+        val tampered = file.copyOf()
+        val last = tampered.size - 1
+        tampered[last] = (tampered[last].toInt() xor 0x01).toByte()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            BackupFileCodec.decryptWithExportPassword(tampered, exportPassword().copyOf())
+        }
+    }
+
+    @Test
+    fun `exportación v2 rechaza truncado`() {
+        val file = BackupFileCodec.encodeExport(sampleData(), exportPassword().copyOf())
+        val truncated = file.copyOfRange(0, file.size - 8)
+
+        assertThrows(Exception::class.java) {
+            BackupFileCodec.decryptWithExportPassword(truncated, exportPassword().copyOf())
+        }
+    }
+
+    @Test
+    fun `exportación v2 es independiente de la bóveda y de cada llamada`() {
+        val data = sampleData()
+        val file1 = BackupFileCodec.encodeExport(data, exportPassword().copyOf())
+        val file2 = BackupFileCodec.encodeExport(data, exportPassword().copyOf())
+
+        // Claves aleatorias propias: dos exportaciones del mismo contenido
+        // no comparten bytes.
+        assertNotEquals(file1.toList(), file2.toList())
+        // La cabecera sigue siendo legible sin descifrar.
+        assertEquals(data.createdAt, BackupFileCodec.readHeader(file1).createdAt)
+    }
 }

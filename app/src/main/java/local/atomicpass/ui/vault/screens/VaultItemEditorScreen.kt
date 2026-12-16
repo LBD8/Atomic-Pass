@@ -84,6 +84,7 @@ fun VaultItemEditorScreen(
     var password by remember {
         mutableStateOf(initialItem?.payload?.password ?: "")
     }
+    var notes by remember { mutableStateOf(initialItem?.payload?.notes ?: "") }
     var folderId by remember { mutableStateOf(initialItem?.folderId) }
     var showPassword by remember { mutableStateOf(false) }
     var folderMenuOpen by remember { mutableStateOf(false) }
@@ -310,6 +311,17 @@ fun VaultItemEditorScreen(
                 )
             }
 
+            // Notas (fase 7: necesarias para importar desde otros gestores
+            // sin perder datos; viajan cifradas dentro del payload).
+            OutlinedTextField(
+                value = notes,
+                onValueChange = { notes = it },
+                label = { Text(stringResource(R.string.editor_notes_hint)) },
+                minLines = 2,
+                maxLines = 6,
+                modifier = Modifier.fillMaxWidth()
+            )
+
             // Carpeta
             Box {
                 OutlinedTextField(
@@ -395,7 +407,8 @@ fun VaultItemEditorScreen(
 
                 val payload = VaultPayload(
                     password = password,
-                    totp = totpPayload
+                    totp = totpPayload,
+                    notes = notes
                 )
                 val item = if (initialItem != null) {
                     // Edición: conserva identidad, carpeta, favorito y creación.

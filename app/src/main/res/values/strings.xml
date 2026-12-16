@@ -157,4 +157,48 @@
     <string name="backup_guide_title">Guía: mover respaldos fuera del teléfono</string>
     <string name="backup_guide_text">Los respaldos se guardan en la carpeta que elijas (p. ej., tu almacenamiento interno o una tarjeta SD). Para tener una copia fuera del teléfono:\n\n1. Conecta el teléfono al PC por USB.\n2. Copia los archivos .apbk de la carpeta elegida a tu PC.\n3. O usa una app de archivos para enviarlos a otra ubicación (nube personal, otro dispositivo).\n\nLos archivos .apbk están cifrados: solo se abren con tu contraseña maestra.</string>
     <string name="action_view_guide">Ver guía</string>
+
+    <!-- Fase 7: Importación y exportación -->
+    <string name="import_export_title">Importar y exportar</string>
+    <string name="import_section_title">Importar desde otros gestores</string>
+    <string name="import_supported_formats">Formatos admitidos: Bitwarden, Proton Pass, Google Password Manager y CSV genérico. Usa solo archivos con datos ficticios para probar.</string>
+    <string name="import_csv_button">Importar desde archivo CSV</string>
+    <string name="import_migration_button">Importar desde Google Authenticator (QR)</string>
+    <string name="import_preview_title">Vista previa de importación</string>
+    <string name="import_preview_format">Formato detectado: %1$s</string>
+    <string name="import_preview_importable">Elementos a importar: %1$d</string>
+    <string name="import_preview_new_folders">Carpetas nuevas: %1$d</string>
+    <string name="import_preview_duplicates">Duplicados que se omitirán: %1$d</string>
+    <string name="import_preview_warnings">Avisos informativos: %1$d</string>
+    <string name="import_preview_errors_title">Errores por fila (esas filas no se importan):</string>
+    <string name="import_skip_duplicates">Omitir duplicados</string>
+    <string name="import_button">Importar %1$d elementos</string>
+    <string name="import_nothing_to_import">Nada que importar</string>
+    <string name="import_success">Importados %1$d elementos</string>
+    <string name="import_busy">Procesando…</string>
+    <string name="import_migration_batch">Este código es el lote %1$d de %2$d. Escanea los demás para importarlo todo.</string>
+    <string name="import_export_error_toast">Error: %1$s</string>
+
+    <string name="export_section_title">Exportar</string>
+    <string name="export_encrypted_button">Exportar cifrado (recomendado)</string>
+    <string name="export_encrypted_summary">Crea un archivo .apbk cifrado con una contraseña independiente de la maestra. Restaurable en cualquier dispositivo con esa contraseña.</string>
+    <string name="export_csv_button">Exportar sin cifrar (CSV)</string>
+    <string name="export_csv_summary">Genera un CSV con TODAS las contraseñas en texto plano. Solo para migrar a otro gestor.</string>
+    <string name="export_password_title">Contraseña de exportación</string>
+    <string name="export_password_message">El archivo se cifrará con esta contraseña, distinta de la maestra. Si la pierdes, no podrás restaurar esta exportación. Guárdala en un lugar seguro.</string>
+    <string name="export_password_hint">Contraseña de exportación</string>
+    <string name="export_password_confirm_hint">Confirmar contraseña</string>
+    <string name="export_password_mismatch">Las contraseñas no coinciden</string>
+    <string name="export_password_too_short">Mínimo 8 caracteres</string>
+    <string name="export_button_confirm">Exportar cifrado</string>
+    <string name="export_csv_warning_title">Exportar sin cifrar</string>
+    <string name="export_csv_warning_message">El CSV contendrá todas tus contraseñas SIN CIFRAR. Cualquiera con acceso al archivo podrá leerlas.\n\nPara continuar se pedirá tu huella.</string>
+    <string name="export_csv_warning_confirm">Entiendo el riesgo, continuar</string>
+    <string name="export_biometric_title">Confirmar exportación sin cifrar</string>
+    <string name="export_biometric_subtitle">Verifica tu identidad para crear el CSV sin cifrar</string>
+    <string name="export_biometric_unavailable">No hay biometría fuerte disponible; usa la exportación cifrada</string>
+    <string name="export_success">Exportación creada</string>
+    <string name="scanner_migration_hint">Apunta al QR de exportación de Google Authenticator (código de migración)</string>
+    <string name="editor_notes_hint">Notas (opcional)</string>
+    <string name="detail_notes_title">Notas</string>
 </resources>

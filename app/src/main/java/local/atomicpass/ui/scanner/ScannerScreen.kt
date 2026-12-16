@@ -129,14 +129,25 @@ private fun luminanceFromImageProxy(proxy: ImageProxy): PlanarYUVLuminanceSource
 }
 
 /**
+ * Indica si el texto escaneado es una URI aceptada: otpauth:// siempre y,
+ * en modo migración, también otpauth-migration:// (Google Authenticator).
+ */
+private fun isAcceptedUri(text: String, acceptMigration: Boolean): Boolean {
+    return text.startsWith("otpauth://", ignoreCase = true) ||
+        (acceptMigration && text.startsWith("otpauth-migration://", ignoreCase = true))
+}
+
+/**
  * Pantalla de escaneo de códigos QR.
  *
  * La cámara se usa exclusivamente para decodificar QR en memoria; no se
  * guarda ni se envía ninguna imagen (la app no tiene permiso de red).
- * Solo se aceptan URI otpauth://totp.
+ * Solo se aceptan URI otpauth://totp y, en modo migración
+ * ([acceptMigration]), otpauth-migration://.
  */
 @Composable
 fun ScannerScreen(
+    acceptMigration: Boolean = false,
     onQrDecoded: (String) -> Unit,
     onClose: () -> Unit
 ) {
@@ -196,7 +207,7 @@ fun ScannerScreen(
                     null
                 }
                 withContext(Dispatchers.Main) {
-                    if (text != null && text.startsWith("otpauth://", ignoreCase = true)) {
+                    if (text != null && isAcceptedUri(text, acceptMigration)) {
                         handled.set(true)
                         onQrDecoded(text)
                     } else {
@@ -283,7 +294,7 @@ fun ScannerScreen(
                                             val source = luminanceFromImageProxy(proxy)
                                             val text = source?.let { decodeLuminance(it) }
                                             if (text != null &&
-                                                text.startsWith("otpauth://", ignoreCase = true)
+                                                isAcceptedUri(text, acceptMigration)
                                             ) {
                                                 if (handled.compareAndSet(false, true)) {
                                                     mainHandler.post {
@@ -322,7 +333,11 @@ fun ScannerScreen(
                     )
 
                     Text(
-                        text = stringResource(R.string.scanner_hint),
+                        text = if (acceptMigration) {
+                            stringResource(R.string.scanner_migration_hint)
+                        } else {
+                            stringResource(R.string.scanner_hint)
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier

@@ -25,7 +25,12 @@ data class TotpPayload(
 data class VaultPayload(
     val version: Int = FormatVersion.PAYLOAD,
     val password: String = "",
-    val totp: TotpPayload? = null
+    val totp: TotpPayload? = null,
+    // Fase 7: notas (necesarias para importar desde otros gestores sin
+    // perder datos). Campo opcional con valor por defecto: los payloads
+    // antiguos sin "notes" se decodifican igual (ignoreUnknownKeys) y los
+    // nuevos con "notes" son ignorados por versiones anteriores.
+    val notes: String = ""
 )
 
 /**

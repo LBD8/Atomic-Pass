@@ -154,6 +154,9 @@ object BackupFileCodec {
      * Lee la cabecera sin descifrar nada. Útil para mostrar fecha e id de
      * bóveda antes de pedir la contraseña.
      *
+     * Acepta v1 (respaldo de bóveda) y v2 (exportación cifrada con
+     * contraseña independiente).
+     *
      * Lanza excepción si el archivo no es un respaldo válido o su versión es
      * desconocida.
      */
@@ -291,7 +294,7 @@ object BackupFileCodec {
             "No es un archivo de respaldo de Atomic Pass"
         }
         val version = readU32(bytes, MAGIC.size)
-        require(version == FormatVersion.BACKUP_FILE) {
+        require(version == FormatVersion.BACKUP_FILE || version == FormatVersion.EXPORT_FILE) {
             "Versión de respaldo desconocida: $version"
         }
         val headerLen = readU32(bytes, MAGIC.size + U32_BYTES)
@@ -342,6 +345,195 @@ object BackupFileCodec {
                 AesGcm.decrypt(dek, blobs.payloadEncrypted, payloadAad(headerBytes))
             } catch (e: Exception) {
                 throw IllegalArgumentException("Respaldo manipulado o corrupto", e)
+            }
+            val data = json.decodeFromString(
+                BackupData.serializer(),
+                plaintext.toString(Charsets.UTF_8)
+            )
+            require(data.formatVersion == FormatVersion.BACKUP_FILE) {
+                "Versión de contenido desconocida: ${data.formatVersion}"
+            }
+            return data
+        } finally {
+            dek.fill(0)
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Exportación manual cifrada (APBK v2, fase 7)
+    // -----------------------------------------------------------------------
+    //
+    // Layout binario (v2):
+    //
+    // ```
+    // magic       4 bytes  "APBK"
+    // version     4 bytes  u32 big-endian (2)
+    // headerLen   4 bytes  u32 big-endian
+    // headerJson  UTF-8: {"createdAt": ..., "vaultId": "..."}
+    // len1        4 bytes  u32 big-endian
+    // blob1       DEK envuelta con la contraseña de exportación
+    //             (salt + AES-GCM; KDF PBKDF2 con parámetros por defecto)
+    // len2        4 bytes  u32 big-endian
+    // blob2       payload JSON cifrado con la DEK (nonce + AES-GCM)
+    // ```
+    //
+    // Diferencias con v1:
+    // - No hay clave de bóveda ni blob de Keystore: el archivo solo se abre
+    //   con la contraseña de exportación elegida por el usuario, que puede
+    //   ser distinta de la maestra (decisión aprobada).
+    // - Es autosuficiente: la sal viaja dentro del blob, así que la
+    //   restauración funciona en cualquier dispositivo sin depender de la
+    //   bóveda local.
+
+    /**
+     * Codifica una exportación cifrada con [password] independiente.
+     *
+     * La contraseña se borra de memoria al terminar (misma convención que
+     * la envoltura con contraseña maestra).
+     */
+    fun encodeExport(data: BackupData, password: CharArray): ByteArray {
+        require(data.formatVersion == FormatVersion.BACKUP_FILE) {
+            "Versión de respaldo desconocida: ${data.formatVersion}"
+        }
+
+        val header = HeaderJson(createdAt = data.createdAt, vaultId = data.vaultId)
+        val headerBytes = json.encodeToString(HeaderJson.serializer(), header)
+            .toByteArray(Charsets.UTF_8)
+
+        val dek = ByteArray(DEK_SIZE_BYTES).also(random::nextBytes)
+        try {
+            val payloadJson = json.encodeToString(BackupData.serializer(), data)
+                .toByteArray(Charsets.UTF_8)
+            val payloadEncrypted = AesGcm.encrypt(
+                dek, payloadJson, exportPayloadAad(headerBytes)
+            )
+
+            // DEK envuelta con la contraseña de exportación. Se usa la misma
+            // construcción KDF+HKDF que la envoltura de la clave de bóveda,
+            // con dominio propio para que los blobs no sean intercambiables.
+            val salt = Kdf.generateSalt(Kdf.defaultParams.saltLength)
+            val derivedKey = Kdf.derive(password, salt, Kdf.defaultParams)
+            try {
+                val wrapKey = Hkdf.derive(derivedKey, salt, EXPORT_KDF_INFO, 32)
+                try {
+                    val dekWrapped = AesGcm.encrypt(
+                        wrapKey, dek, exportDekAad(headerBytes)
+                    )
+                    return buildExportFile(
+                        headerBytes, salt + dekWrapped, payloadEncrypted
+                    )
+                } finally {
+                    wrapKey.fill(0)
+                }
+            } finally {
+                derivedKey.fill(0)
+            }
+        } finally {
+            dek.fill(0)
+            Kdf.erase(password)
+        }
+    }
+
+    /**
+     * Descifra una exportación APBK v2 con su contraseña independiente.
+     *
+     * La contraseña se borra de memoria al terminar; quien necesite
+     * reutilizarla debe pasar una copia (la UI clona antes de cada intento).
+     */
+    fun decryptWithExportPassword(bytes: ByteArray, password: CharArray): BackupData {
+        val parsed = parsePreamble(bytes)
+        require(parsed.first == FormatVersion.EXPORT_FILE) {
+            "No es una exportación cifrada"
+        }
+        val headerBytes = parsed.second
+        val blobs = parseExportBlobs(bytes)
+        try {
+            val salt = blobs.dekWrapped.copyOfRange(0, Kdf.defaultParams.saltLength)
+            val derivedKey = Kdf.derive(password, salt, Kdf.defaultParams)
+            try {
+                val wrapKey = Hkdf.derive(derivedKey, salt, EXPORT_KDF_INFO, 32)
+                try {
+                    val wrappedContent = blobs.dekWrapped.copyOfRange(
+                        Kdf.defaultParams.saltLength, blobs.dekWrapped.size
+                    )
+                    val dek = try {
+                        AesGcm.decrypt(wrapKey, wrappedContent, exportDekAad(headerBytes))
+                    } catch (e: Exception) {
+                        throw IllegalArgumentException("Contraseña de exportación incorrecta", e)
+                    }
+                    return decryptExportPayload(dek, headerBytes, blobs.payloadEncrypted)
+                } finally {
+                    wrapKey.fill(0)
+                }
+            } finally {
+                derivedKey.fill(0)
+            }
+        } finally {
+            Kdf.erase(password)
+        }
+    }
+
+    private val EXPORT_KDF_INFO = "atomic-pass/export/v2".toByteArray()
+
+    private fun exportDekAad(headerBytes: ByteArray): ByteArray =
+        ("atomic-pass:export:${FormatVersion.EXPORT_FILE}:dek").toByteArray() + headerBytes
+
+    private fun exportPayloadAad(headerBytes: ByteArray): ByteArray =
+        ("atomic-pass:export:${FormatVersion.EXPORT_FILE}:payload").toByteArray() + headerBytes
+
+    private class ExportBlobs(val dekWrapped: ByteArray, val payloadEncrypted: ByteArray)
+
+    private fun buildExportFile(
+        headerBytes: ByteArray,
+        dekWrapped: ByteArray,
+        payloadEncrypted: ByteArray
+    ): ByteArray {
+        val out = java.io.ByteArrayOutputStream(
+            HEADER_PREFIX_BYTES + MAGIC.size + headerBytes.size +
+                dekWrapped.size + payloadEncrypted.size + U32_BYTES * 2
+        )
+        out.write(MAGIC)
+        out.writeU32(FormatVersion.EXPORT_FILE)
+        out.writeU32(headerBytes.size)
+        out.write(headerBytes)
+        out.writeU32(dekWrapped.size)
+        out.write(dekWrapped)
+        out.writeU32(payloadEncrypted.size)
+        out.write(payloadEncrypted)
+        return out.toByteArray()
+    }
+
+    /** Separa los dos blobs de longitud prefijada de un archivo v2. */
+    private fun parseExportBlobs(bytes: ByteArray): ExportBlobs {
+        val headerLen = readU32(bytes, MAGIC.size + U32_BYTES)
+        var offset = HEADER_PREFIX_BYTES + headerLen
+
+        fun readBlob(): ByteArray {
+            require(offset + U32_BYTES <= bytes.size) { "Archivo truncado" }
+            val len = readU32(bytes, offset)
+            offset += U32_BYTES
+            require(len > 0 && offset + len <= bytes.size) { "Archivo truncado o corrupto" }
+            val blob = bytes.copyOfRange(offset, offset + len)
+            offset += len
+            return blob
+        }
+
+        val blob1 = readBlob()
+        val blob2 = readBlob()
+        require(offset == bytes.size) { "Datos adicionales al final del archivo" }
+        return ExportBlobs(blob1, blob2)
+    }
+
+    private fun decryptExportPayload(
+        dek: ByteArray,
+        headerBytes: ByteArray,
+        payloadEncrypted: ByteArray
+    ): BackupData {
+        try {
+            val plaintext = try {
+                AesGcm.decrypt(dek, payloadEncrypted, exportPayloadAad(headerBytes))
+            } catch (e: Exception) {
+                throw IllegalArgumentException("Archivo manipulado o corrupto", e)
             }
             val data = json.decodeFromString(
                 BackupData.serializer(),

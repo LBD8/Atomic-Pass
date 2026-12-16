@@ -3,6 +3,7 @@ package local.atomicpass.di
 import android.content.Context
 import local.atomicpass.data.backup.BackupManager
 import local.atomicpass.data.repository.VaultRepositoryImpl
+import local.atomicpass.data.transfer.ImportExportManager
 import local.atomicpass.domain.repository.VaultRepository
 import local.atomicpass.domain.usecase.DeleteFolderUseCase
 import local.atomicpass.domain.usecase.DeleteVaultItemUseCase
@@ -21,6 +22,7 @@ object VaultDiContainer {
 
     private var repository: VaultRepository? = null
     private var backupManager: BackupManager? = null
+    private var importExportManager: ImportExportManager? = null
 
     fun getRepository(context: Context, vaultManager: VaultManager): VaultRepository {
         return repository ?: synchronized(this) {
@@ -40,6 +42,19 @@ object VaultDiContainer {
                 getRepository(context, vaultManager),
                 vaultManager
             ).also { backupManager = it }
+        }
+    }
+
+    fun getImportExportManager(
+        context: Context,
+        vaultManager: VaultManager
+    ): ImportExportManager {
+        return importExportManager ?: synchronized(this) {
+            importExportManager ?: ImportExportManager.getInstance(
+                context,
+                getRepository(context, vaultManager),
+                vaultManager
+            ).also { importExportManager = it }
         }
     }
 

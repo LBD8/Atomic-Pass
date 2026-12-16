@@ -360,6 +360,31 @@ class VaultRepositoryImpl private constructor(
         }
     }
 
+    override suspend fun addFoldersAndItems(folders: List<Folder>, items: List<VaultItem>) {
+        withContext(Dispatchers.IO) {
+            val db = writableDb()
+            // Transaccional: la importación es todo o nada.
+            db.beginTransaction()
+            try {
+                for (folder in folders) {
+                    val values = ContentValues().apply {
+                        put("id", folder.id)
+                        put("name", folder.name)
+                        put("sort_order", folder.sortOrder)
+                        put("created_at", folder.createdAt)
+                    }
+                    db.insert("folders", SQLiteDatabase.CONFLICT_REPLACE, values)
+                }
+                for (item in items) {
+                    db.insert("vault_items", SQLiteDatabase.CONFLICT_REPLACE, contentValues(item))
+                }
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+        }
+    }
+
     private fun cursorToItem(cursor: android.database.Cursor, vaultKey: ByteArray): VaultItem {
         val getString = { index: Int ->
             if (cursor.isNull(index)) null else cursor.getString(index)

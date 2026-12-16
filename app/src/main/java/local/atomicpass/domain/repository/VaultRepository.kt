@@ -77,4 +77,11 @@ interface VaultRepository {
      * esté confirmada y validada.
      */
     suspend fun replaceAll(folders: List<Folder>, items: List<VaultItem>)
+
+    /**
+     * Añade carpetas y elementos nuevos en una única transacción, sin
+     * tocar lo que ya existe. Se usa para importaciones: si algo falla a
+     * mitad, no queda nada importado a medias.
+     */
+    suspend fun addFoldersAndItems(folders: List<Folder>, items: List<VaultItem>)
 }

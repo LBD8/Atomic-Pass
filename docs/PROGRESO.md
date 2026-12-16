@@ -2,18 +2,75 @@
 
 Estado actualizado para retomar el proyecto en otra sesión.
 
-Última actualización: 2026-12-13.
+Última actualización: 2026-12-16.
 
 ## Estado general
 
 - Plan aprobado por el usuario.
-- Fases 0, 1, 2, 3, 4 y 5 terminadas y confirmadas.
-- Fase 6 (Respaldo y restauración): código completo, compilación, pruebas y lint en verde.
-- Pendiente: prueba de fase 6 en el teléfono y confirmación del usuario.
+- Fases 0, 1, 2, 3, 4, 5 y 6 terminadas y confirmadas.
+- Fase 7 (Importación y exportación): código completo, compilación, pruebas y lint en verde.
+- Pendiente: prueba de fase 7 en el teléfono y confirmación del usuario.
 
 ## Fase actual
 
-**Fase 6 — Respaldo y restauración.**
+**Fase 7 — Importación y exportación.**
+
+### Fase 7 — Importación y exportación (código completo)
+
+**Núcleo criptográfico (`core:crypto`, Kotlin puro):**
+
+- `CsvImport.kt` — Importador CSV con Apache Commons CSV `1.14.1` (estable, Maven Central).
+  - Detección de formato por cabecera: **Bitwarden** (login_*), **Proton Pass** (name,url,username,password,note,totp,folder), **Google Password Manager** (name,url,username,password,note) y **CSV genérico** (aliases: title/website/user/pass/notes/otp/group).
+  - Validación por fila independiente: fila inválida → error visible (número de fila + motivo) y NO se importa; nunca se guardan datos a medias.
+  - TOTP por fila: URI `otpauth://` o semilla Base32 en claro, validados con el parser/validador de fase 4.
+  - Soporta BOM UTF-8, filas vacías ignoradas y neutralización inversa (quita el prefijo `'` del exportador propio).
+  - Tipos no soportados de Bitwarden (card/identity) se reportan como error de fila.
+- `CsvExport.kt` — Exportación CSV con esquema **Bitwarden** (importable también en otros gestores), tipo `login`/`note`, y **neutralización de fórmulas** (OWASP CSV injection: prefijo `'` en valores que empiezan por `=`,`+`,`-`,`@`,TAB,CR). El TOTP viaja como URI `otpauth://` con parámetros no por defecto explícitos.
+- `OtpauthMigration.kt` — QR de migración de Google Authenticator (`otpauth-migration://offline?data=…`).
+  - Runtime **Protobuf Lite** (`protobuf-javalite 4.37.0`, estable) con `CodedInputStream`: sin codegen para no depender del plugin protobuf con Gradle 9.6 (decisión técnica documentada; el esquema fijo está descrito en el propio archivo).
+  - Mapea emisor → título, cuenta → usuario, algoritmo/dígitos (periodo fijo 30 s, como GA).
+  - HOTP, semillas < 80 bits, algoritmos/dígitos desconocidos → error por entrada, no bloquean el resto.
+  - Lotes (batch_size/batch_index) expuestos para avisar de QRs pendientes.
+- `BackupFile.kt` — Nuevo formato **APBK v2 (EXPORT_FILE)**: exportación manual cifrada con **contraseña independiente** de la maestra (decisión aprobada). Autosuficiente (sal y KDF dentro del archivo), restaurable en cualquier dispositivo. AAD con dominio propio para que los blobs v1/v2 no sean intercambiables. `readHeader` acepta v1 y v2; v1 queda intacto.
+- `VaultPayload.kt` — Campo `notes` opcional (compatible hacia atrás: los payloads antiguos se leen igual; versiones anteriores ignoran el campo nuevo). Necesario para importar desde otros gestores sin perder notas.
+- **Pruebas nuevas: 28 en verde** (CSV: 14; migración GA: 11; exportación APBK v2: 5 — incluye ida y vuelta CSV→importación y manipulación/truncado rechazados). Total core:crypto: **116 pruebas**.
+
+**Aplicación:**
+
+- `ImportExportScreen` (icono ⇄ en la barra de la lista; ruta `import_export`):
+  - **Importar CSV** con SAF (`OpenDocument`): vista previa con formato detectado, elementos a importar, carpetas nuevas, duplicados, avisos y **lista de errores por fila**; casilla "Omitir duplicados" (activada por defecto) que reconstruye el plan en vivo.
+  - **Importar desde Google Authenticator**: escáner en modo migración (`scanner_migration`, acepta `otpauth-migration://`), aviso de lote pendiente, misma vista previa.
+  - **Exportar cifrado (recomendado)**: diálogo de contraseña independiente (mínimo 8, doble entrada, advertencia de pérdida) → `CreateDocument` (.apbk).
+  - **Exportar sin cifrar (CSV)**: diálogo de advertencia explícita + **biometría fuerte** (BiometricPrompt BIOMETRIC_STRONG, comprobación previa de disponibilidad) → `CreateDocument` (.csv).
+- `ImportExportManager` (SAF + orquestación) y `ImportMapper` (puro, probado en la JVM): duplicados por título+usuario+dominio (normalizados, contra la bóveda y dentro del lote), carpetas reutilizadas por nombre o creadas nuevas, host extraído de URLs.
+- `VaultRepository.addFoldersAndItems`: importación **transaccional** (todo o nada).
+- Notas visibles: campo multilínea en el editor y tarjeta en el detalle (solo si no está vacía).
+- **Seguridad del manifiesto:** sin cambios. APK verificado: `CAMERA`, `USE_BIOMETRIC`, `USE_FINGERPRINT`. Sin `INTERNET` (protobuf-javalite y commons-csv no añaden permisos ni componentes).
+
+**Decisiones técnicas:**
+
+- La exportación cifrada v2 no incrusta la clave de bóveda: se abre SOLO con la contraseña de exportación (distinta de la maestra, según decisión aprobada).
+- El CSV sin cifrar usa el esquema Bitwarden para maximizar interoperabilidad; la reimportación en Atomic Pass elimina el prefijo de neutralización.
+- Notes entra en el payload versionado sin subir `FormatVersion.PAYLOAD` (campo opcional con valor por defecto; regla de campos desconocidos ya existente).
+- Protobuf sin codegen: el plugin `com.google.protobuf` no está verificado con Gradle 9.6; se usa el runtime Lite con `CodedInputStream` sobre el esquema público fijo, probado contra payloads escritos con `CodedOutputStream` reales.
+- Importación Bitwarden: solo tipos `login` y `note`; campos personalizados se omiten con aviso informativo.
+
+**Pendiente de la fase:**
+
+- Prueba en el teléfono: importar CSV de muestra (Bitwarden/GPM), importar QR de migración de Google Authenticator, exportar cifrado y restaurarlo, exportar CSV (con advertencia y huella).
+- Confirmación del usuario.
+- Verificación del formato real del CSV de Proton Pass con una muestra ficticia (la detección de cabeceras es flexible; si difiere, se ajusta).
+
+### Cierre de la fase 6 — Respaldo y restauración (2026-12-16)
+
+El usuario confirmó la fase con incidencias que se **aplazan a una versión futura por su decisión explícita**:
+
+1. **La retención no borra los respaldos sobrantes** (el límite de 5 no se aplica en su carpeta). No es crítica: los respaldos no se pierden; solo no se limpian solos. Hipótesis para el futuro arreglo: el proveedor de archivos rechaza `deleteDocument` para esos URIs (ver `BackupQueryHelper`/retención) y los fallos hoy se tragan en silencio.
+2. **Restaurar en "otro teléfono"/otra bóveda con contraseña falla.** Hipótesis principal: `BackupFileCodec.decryptWithPassword` **borra la contraseña** (Kdf.erase dentro de la envoltura) y la UI reutiliza el mismo `CharArray` en validar → restaurar; el segundo intento falla con "Contraseña maestra incorrecta". También revisar el flujo completo de "otro teléfono". Nota: la exportación APBK v2 de fase 7 es autosuficiente y no usa la clave de bóveda, así que este camino ya tiene una alternativa restaurable entre dispositivos.
+3. **Eliminar un respaldo individual da error.** Revisar `deleteDocument` con el URI construido en `BackupQueryHelper`.
+4. Pendientes de fase 6 no implementados, reconciliados y aplazados: respaldo automático tras cambios confirmados, retención configurable y recordatorios de respaldo antiguo.
+
+El compromiso de cierre es `07a88df` (implementación) y `be5b07d` (corrección de creación).
 
 ### Fase 4 — TOTP y QR (código completo)
 
@@ -346,8 +403,8 @@ La selección de carpeta funcionaba pero **crear respaldo fallaba**. Causas enco
 | 3. Bóveda y sistema de diseño | Terminada |
 | 4. TOTP y QR | Terminada |
 | 5. Generador | Terminada |
-| 6. Respaldo y restauración | En curso — código completo, pendiente de prueba en el teléfono |
-| 7. Importación y exportación | Pendiente |
+| 6. Respaldo y restauración | Terminada (con incidencias aplazadas por decisión del usuario) |
+| 7. Importación y exportación | En curso — código completo, pendiente de prueba en el teléfono |
 | 8. Autocompletado | Pendiente |
 | 9. Pulido, rendimiento y accesibilidad | Pendiente |
 | 10. Revisión de seguridad y release | Pendiente |

@@ -28,6 +28,7 @@ import androidx.navigation.navArgument
 import local.atomicpass.di.VaultDiContainer
 import local.atomicpass.security.VaultManager
 import local.atomicpass.ui.scanner.ScannerScreen
+import local.atomicpass.ui.transfer.ImportExportScreen
 import local.atomicpass.ui.theme.AtomicPassTheme
 import local.atomicpass.ui.vault.VaultViewModel
 import local.atomicpass.ui.vault.screens.BackupSettingsScreen
@@ -43,7 +44,9 @@ object VaultScreen {
     const val EDITOR = "vault_editor?itemId={itemId}"
     const val TRASH = "vault_trash"
     const val SCANNER = "scanner"
+    const val SCANNER_MIGRATION = "scanner_migration"
     const val BACKUP_SETTINGS = "backup_settings"
+    const val IMPORT_EXPORT = "import_export"
 
     fun detail(itemId: String): String = "vault_detail/$itemId"
 
@@ -142,6 +145,9 @@ class MainActivity : FragmentActivity() {
                     },
                     onOpenBackupSettings = {
                         navController.navigate(VaultScreen.BACKUP_SETTINGS)
+                    },
+                    onOpenImportExport = {
+                        navController.navigate(VaultScreen.IMPORT_EXPORT)
                     }
                 )
             }
@@ -216,6 +222,20 @@ class MainActivity : FragmentActivity() {
                     }
                 )
             }
+            composable(VaultScreen.SCANNER_MIGRATION) {
+                ScannerScreen(
+                    acceptMigration = true,
+                    onQrDecoded = { uri ->
+                        navController.previousBackStackEntry
+                            ?.savedStateHandle
+                            ?.set("migration_uri", uri)
+                        navController.popBackStack()
+                    },
+                    onClose = {
+                        navController.popBackStack()
+                    }
+                )
+            }
             composable(VaultScreen.TRASH) {
                 TrashScreen(
                     viewModel = vaultViewModel,
@@ -229,6 +249,25 @@ class MainActivity : FragmentActivity() {
                 BackupSettingsScreen(
                     viewModel = vaultViewModel,
                     backupManager = backupManager,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(VaultScreen.IMPORT_EXPORT) { entry ->
+                val transferManager = VaultDiContainer.getImportExportManager(
+                    this@MainActivity, vaultManager
+                )
+                val pendingMigrationUri by entry.savedStateHandle
+                    .getStateFlow("migration_uri", null as String?)
+                    .collectAsState()
+                ImportExportScreen(
+                    transferManager = transferManager,
+                    pendingMigrationUri = pendingMigrationUri,
+                    onMigrationUriConsumed = {
+                        entry.savedStateHandle.remove<String>("migration_uri")
+                    },
+                    onScanMigration = {
+                        navController.navigate(VaultScreen.SCANNER_MIGRATION)
+                    },
                     onBack = { navController.popBackStack() }
                 )
             }
