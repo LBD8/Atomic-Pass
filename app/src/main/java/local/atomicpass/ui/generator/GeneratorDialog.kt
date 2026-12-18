@@ -35,6 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 
 import androidx.compose.ui.text.font.FontFamily
@@ -69,9 +71,13 @@ fun GeneratorDialog(
     var generatedPassphrase by remember { mutableStateOf("") }
     var strength by remember { mutableStateOf(Strength.REASONABLE) }
 
+    // Fase 9: respuesta háptica discreta al generar y al entregar.
+    val haptics = LocalHapticFeedback.current
+
     val wordlist = Wordlist.effLarge()
 
     fun regenerate() {
+        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         if (mode == GeneratorMode.PASSWORD) {
             val gen = PasswordGenerator()
             val newPass = gen.generatePassword(passwordOptions)
@@ -258,6 +264,7 @@ fun GeneratorDialog(
             ) {
                 Button(
                     onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         onCopy(currentValue)
                         onDismiss()
                     },
@@ -271,6 +278,7 @@ fun GeneratorDialog(
                 }
                 Button(
                     onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         onFill(currentValue)
                         onDismiss()
                     },

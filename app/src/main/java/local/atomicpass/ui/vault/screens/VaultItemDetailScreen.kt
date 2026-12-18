@@ -31,6 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -115,14 +117,32 @@ fun VaultItemDetailScreen(
                 }
             }
 
+            // Fase 9: sin animación si el sistema pide reducir animaciones.
+            val animatorScale = local.atomicpass.ui.theme.rememberAnimatorScale()
             val animatedProgress by animateFloatAsState(
                 targetValue = progress,
-                animationSpec = tween(300),
+                animationSpec = tween(
+                    local.atomicpass.ui.theme.MotionPreferences.durationMs(
+                        300, animatorScale
+                    )
+                ),
                 label = "totpProgress"
             )
 
+            // Accesibilidad: pre-calculamos las descripciones para usarlas en semantics (no composable).
+            val totpLabel = stringResource(
+                R.string.totp_accessibility_label,
+                code,
+                stringResource(
+                    R.string.totp_expires_in,
+                    (animatedProgress * totp.periodSeconds).toInt()
+                )
+            )
+            val progressLabel = stringResource(R.string.totp_progress_accessibility)
+
             Card(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                    .semantics { contentDescription = totpLabel }
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(16.dp)
@@ -139,6 +159,7 @@ fun VaultItemDetailScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 8.dp)
+                            .semantics { contentDescription = progressLabel }
                     )
                     Text(
                         text = stringResource(
@@ -172,14 +193,17 @@ fun VaultItemDetailScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
-                Button(onClick = { showPassword = !showPassword }) {
-                    Text(
-                        text = if (showPassword) {
-                            stringResource(R.string.action_hide_password)
-                        } else {
-                            stringResource(R.string.action_show_password)
-                        }
-                    )
+                // Accesibilidad: pre-calculamos la descripción para semantics (no composable).
+                val toggleLabel = if (showPassword) {
+                    stringResource(R.string.action_hide_password)
+                } else {
+                    stringResource(R.string.action_show_password)
+                }
+                Button(
+                    onClick = { showPassword = !showPassword },
+                    modifier = Modifier.semantics { contentDescription = toggleLabel }
+                ) {
+                    Text(text = toggleLabel)
                 }
             }
             // Revelación controlada: oculta por defecto.

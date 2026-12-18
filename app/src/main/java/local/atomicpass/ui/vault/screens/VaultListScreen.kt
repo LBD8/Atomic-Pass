@@ -333,6 +333,9 @@ private fun VaultListItem(
     onToggleFavorite: () -> Unit,
     onClick: () -> Unit
 ) {
+    // Fase 9: háptica discreta al marcar favorito.
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -358,7 +361,12 @@ private fun VaultListItem(
                     )
                 }
             }
-            IconButton(onClick = onToggleFavorite) {
+            IconButton(onClick = {
+                haptics.performHapticFeedback(
+                    androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress
+                )
+                onToggleFavorite()
+            }) {
                 Icon(
                     imageVector = if (item.isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
                     contentDescription = stringResource(

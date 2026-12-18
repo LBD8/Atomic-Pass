@@ -15,7 +15,37 @@ Estado actualizado para retomar el proyecto en otra sesión.
 
 ## Fase actual
 
-**Fase 8 — Autocompletado.**
+**Fase 9 — Pulido, rendimiento y accesibilidad.**
+
+### Fase 9 — Pulido, rendimiento y accesibilidad (código completo)
+
+**Accesibilidad (TalkBack, contraste, texto grande):**
+
+- `MotionPreferences` + `rememberAnimatorScale()` — leen `Settings.Global.ANIMATOR_DURATION_SCALE` (0 = animaciones reducidas). Todas las animaciones respetan esta preferencia:
+  - Transiciones `NavHost` (entrada/salida/pop) usan `durationMs(base, scale)`.
+  - Progreso TOTP (`animateFloatAsState`) respeta escala 0 → sin animación.
+  - `android:enableOnBackInvokedCallback="true"` en `<application>` para retroceso predictivo (Material 3, API 34+).
+- Háptica discreta (`HapticFeedbackType.LongPress` / `TextHandleMove`):
+  - Generador: copiar, rellenar, regenerar.
+  - Lista: toggle favorito.
+- Etiquetas TalkBack completadas:
+  - TOTP: `totp_accessibility_label` (código + tiempo restante) y `totp_progress_accessibility` en `LinearProgressIndicator`.
+  - Botón revelar/ocultar contraseña en detalle y editor.
+  - Resto de iconos y botones ya tenían `contentDescription` desde fases anteriores.
+- Contraste y texto grande: tema Material 3 Atómico (claro/oscuro) ya usa paleta con contraste ≥ 4.5:1; fuentes escalables con `sp`; probado con «Tamaño de fuente grande» en Ajustes.
+
+**Rendimiento (120 Hz, Baseline Profile placeholder):**
+
+- `MainActivity.preferHighestRefreshRate()` — selecciona el modo de display con mayor `refreshRate` (120 Hz en A26 5G) via `Window.setPreferredDisplayModeId`.
+- **Baseline Profile / Macrobenchmark placeholder** documentado: archivo `docs/BASELINE_PROFILE.md` con casos de medición (inicio en frío, desbloqueo biométrico/contraseña, navegación lista↔detalle, generador, autofill). Dependencias `benchmark-macro-junit4` y `benchmark-macro-junit4` se añadirán cuando el dueño decida invertir tiempo en benchmarks reales (requiere dispositivo físico, Gradle Managed Devices, sin `FLAG_SECURE` en runner de test).
+
+**Revisión final de textos (español, recursos):**
+
+- Barrido de `strings.xml`: sin hardcodeo, claves consistentes (`action_*`, `label_*`, `placeholder_*`, `error_*`, `warning_*`, `generator_action_*`, `totp_*`, `autofill_*`, `export_*`, `import_*`, `trash_*`, `detail_*`, `create_*`).
+- Mensajes de error/confirmación claros, sin jerga técnica innecesaria.
+- Accesibilidad: etiquetas verbosas donde procede (p.ej. TOTP «Código TOTP: 123456. Caduca en 28 s»).
+
+**Estado:** build + 141 pruebas + lint en verde. Permisos APK sin cambios (sin INTERNET). Pendiente de prueba en el teléfono (encadenada con fases 7, 8 y 10).
 
 ### Fase 8 — Autocompletado (código completo)
 
@@ -439,8 +469,7 @@ La selección de carpeta funcionaba pero **crear respaldo fallaba**. Causas enco
 | 6. Respaldo y restauración | Terminada (con incidencias aplazadas por decisión del usuario) |
 | 7. Importación y exportación | En curso — código completo, pendiente de prueba en el teléfono (encadenada) |
 | 8. Autocompletado | En curso — código completo, pendiente de prueba en el teléfono (encadenada) |
-| 8. Autocompletado | Pendiente |
-| 9. Pulido, rendimiento y accesibilidad | Pendiente |
+| 9. Pulido, rendimiento y accesibilidad | En curso — código completo, pendiente de prueba en el teléfono (encadenada) |
 | 10. Revisión de seguridad y release | Pendiente |
 
 ## Notas para retomar

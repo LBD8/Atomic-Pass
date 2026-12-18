@@ -30,6 +30,7 @@ import local.atomicpass.security.VaultManager
 import local.atomicpass.ui.scanner.ScannerScreen
 import local.atomicpass.ui.transfer.ImportExportScreen
 import local.atomicpass.ui.theme.AtomicPassTheme
+import local.atomicpass.ui.theme.rememberAnimatorScale
 import local.atomicpass.ui.vault.VaultViewModel
 import local.atomicpass.ui.vault.screens.BackupSettingsScreen
 import local.atomicpass.ui.vault.screens.TrashScreen
@@ -72,9 +73,13 @@ class MainActivity : FragmentActivity() {
         // FLAG_SECURE: impide capturas de pantalla y grabación de pantalla
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
 
+        // Fase 9: preferir el modo de pantalla con mayor tasa de refresco
+        // (120 Hz en dispositivos compatibles), sin forzarlo permanentemente.
+        preferHighestRefreshRate()
+
         // Inicializar el gestor de la bóveda
         vaultManager = VaultManager
-        vaultManager.initialize(this, "default-vault")
+        vaultManager.initialize(this, VaultManager.DEFAULT_VAULT_ID)
 
         // Crear ViewModel con inyección manual de dependencias
         vaultViewModel = ViewModelProvider(
@@ -106,6 +111,21 @@ class MainActivity : FragmentActivity() {
         vaultManager.lock()
     }
 
+    /**
+     * Fase 9: elige el modo de display con el mayor refreshRate disponible
+     * para listas y animaciones fluidas a 120 Hz. Best-effort: si el
+     * sistema no soporta la selección, no se cambia nada.
+     */
+    private fun preferHighestRefreshRate() {
+        try {
+            val display = display ?: return
+            val best = display.supportedModes.maxByOrNull { it.refreshRate } ?: return
+            window.attributes = window.attributes.apply { preferredDisplayModeId = best.modeId }
+        } catch (e: Exception) {
+            // Sin acceso al modo preferido: se usa el del sistema.
+        }
+    }
+
     @Composable
     private fun NavigationGraph() {
         val navController = rememberNavController()
@@ -120,16 +140,21 @@ class MainActivity : FragmentActivity() {
         }
 
         // Transiciones sobrias: aparición suave al entrar, salida rápida.
+        // Fase 9: se respetan las animaciones reducidas del sistema
+        // (escala 0 → sin animación).
+        val animatorScale = rememberAnimatorScale()
+        val enterMs = local.atomicpass.ui.theme.MotionPreferences.durationMs(200, animatorScale)
+        val exitMs = local.atomicpass.ui.theme.MotionPreferences.durationMs(150, animatorScale)
         NavHost(
             navController = navController,
             startDestination = VaultScreen.LIST,
             enterTransition = {
-                fadeIn(tween(200)) + slideInVertically(tween(200)) { it / 24 }
+                fadeIn(tween(enterMs)) + slideInVertically(tween(enterMs)) { it / 24 }
             },
-            exitTransition = { fadeOut(tween(150)) },
-            popEnterTransition = { fadeIn(tween(200)) },
+            exitTransition = { fadeOut(tween(exitMs)) },
+            popEnterTransition = { fadeIn(tween(enterMs)) },
             popExitTransition = {
-                fadeOut(tween(150)) + slideOutVertically(tween(200)) { it / 24 }
+                fadeOut(tween(exitMs)) + slideOutVertically(tween(exitMs)) { it / 24 }
             }
         ) {
             composable(VaultScreen.LIST) {
