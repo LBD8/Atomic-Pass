@@ -15,7 +15,65 @@ Estado actualizado para retomar el proyecto en otra sesión.
 
 ## Fase actual
 
-**Fase 9 — Pulido, rendimiento y accesibilidad.**
+**Fase 10 — Revisión de seguridad y release.**
+
+### Fase 10 — Revisión de seguridad y release (código completo)
+
+**Checklist OWASP MASVS aplicable:** ✅ verificado (`docs/SECURITY_REVIEW.md`)
+
+- **STORAGE**: SQLCipher + AES-GCM campos, Argon2id master key, Keystore para biometría, limpieza memoria
+- **CRYPTO**: Primitivas estándar (Bouncy Castle 1.87, AES-GCM nativo, TOTP RFC 6238), sin crypto propia
+- **AUTH**: Bloqueo inmediato al salir, biometría STRONG + CryptoObject, master password Argon2id
+- **NETWORK**: App offline, **sin permiso INTERNET** (verificado en APK debug y release)
+- **PLATFORM**: `minSdk 34`/`targetSdk 36`/`compileSdk 37.1`, permisos mínimos (CAMERA, USE_BIOMETRIC, USE_FINGERPRINT), componentes no exportados salvo servicio autofill (solo sistema), `FLAG_SECURE` en todas las pantallas sensibles, `allowBackup=false`
+- **CODE**: Sin logs de secretos (wrapper + tests), R8 full mode en release, dependencias fijadas sin alpha/beta/RC
+- **RESILIENCE**: Integridad respaldos (AES-GCM + AAD versionado), limitaciones documentadas (rate limiting master pwd, anti-tamper, StrongBox no disponible en A26)
+
+**Componentes exportados revisados:**
+- `MainActivity` (launcher, `FLAG_SECURE`, bloquea en `onResume`)
+- `AtomicAutofillService` (`BIND_AUTOFILL_SERVICE`, solo sistema)
+- `AutofillAuthActivity`, `AutofillSaveActivity` (`exported=false`)
+- Sin receivers/providers
+
+**Permisos APK final (debug + release):**
+```
+CAMERA, USE_BIOMETRIC, USE_FINGERPRINT
+```
+**Sin INTERNET, sin READ/WRITE_EXTERNAL_STORAGE (usa SAF).**
+
+**Respaldos y archivos:**
+- APBK v1 (auto): DEK aleatorio, AES-256-GCM, envuelto con vault key, restaura en mismo dispositivo
+- Export v2 (manual): password independiente, Argon2id + salt en archivo, auto-contenido, cross-device
+- CSV Bitwarden: opcional cifrado v2 o plano + warning + biometría STRONG
+
+**Memoria y logs:**
+- `CharArray`/`ByteArray` preferidos, `Arrays.fill(0)` tras uso, `Kdf.erase()`
+- `VaultManager.lock()` cierra BD y limpia referencias
+- Logger wrapper filtra patrones sensibles; tests verifican ausencia
+- Portapapeles `FLAG_SECURE` + borrado diferido 30s
+
+**Manifiesto fusionado (release):** verificado — `allowBackup=false`, `enableOnBackInvokedCallback=true`, sin `networkSecurityConfig`, servicio autofill con permiso, actividades `exported=false`.
+
+**Build release:**
+- `minifyEnabled=true`, `shrinkResources=true`, R8 + proguard-rules.pro
+- Keystore RSA-3072, validity 10k días, alias `atomicpass-release`
+- APK firmado verificado con `apksigner`
+
+**Hashes de verificación (guardar offline):**
+```
+SHA-256:  a6f573dab2799fe2a6cf0b3ba5f5d7ab8c525c49f678981e6239d24bf9dd9247
+SHA-512:  f1ed0f0431b610ad67c22f4af0c986ba218de0acbcfc31460b84d0c3f7b8baf08cba3c2637284a21ec328b01c0e055aa6f974a8787364355dd9e12d69da62dc8
+```
+
+**Limitaciones conocidas documentadas:**
+- Rate limiting master password: no implementado (app offline, dueño controla dispositivo)
+- Anti-tamper/root detection: no implementado (dispositivo de confianza)
+- StrongBox: no disponible en A26 5G → fallback TEE
+- `Hkdf.derive` salt/IKM swap: dejado como está (cambiar invalida bóvedas existentes)
+- Slices inline keyboard: aplazado (lib estable obsoleta, alpha prohibida)
+- Bugs fase 6: retención backups, cross-vault restore — documentados para v2
+
+**Estado:** build release + tests + lint en verde. APK release probado en dispositivo pendiente (encadenado fases 7–10).
 
 ### Fase 9 — Pulido, rendimiento y accesibilidad (código completo)
 
@@ -470,7 +528,7 @@ La selección de carpeta funcionaba pero **crear respaldo fallaba**. Causas enco
 | 7. Importación y exportación | En curso — código completo, pendiente de prueba en el teléfono (encadenada) |
 | 8. Autocompletado | En curso — código completo, pendiente de prueba en el teléfono (encadenada) |
 | 9. Pulido, rendimiento y accesibilidad | En curso — código completo, pendiente de prueba en el teléfono (encadenada) |
-| 10. Revisión de seguridad y release | Pendiente |
+| 10. Revisión de seguridad y release | En curso — código completo, pendiente de prueba en el teléfono (encadenada) |
 
 ## Notas para retomar
 
