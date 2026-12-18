@@ -8,12 +8,45 @@ Estado actualizado para retomar el proyecto en otra sesión.
 
 - Plan aprobado por el usuario.
 - Fases 0, 1, 2, 3, 4, 5 y 6 terminadas y confirmadas.
-- Fase 7 (Importación y exportación): código completo, compilación, pruebas y lint en verde.
-- Pendiente: prueba de fase 7 en el teléfono y confirmación del usuario.
+- **Decisión del dueño (2026-12-17): encadenar fases 8→10 sin prueba de dispositivo entre fases.** Cada fase mantiene build + pruebas + lint en verde y su propio commit; la prueba en el teléfono se hará una sola vez al final (fases 7 a 10 juntas). Se aparta temporalmente de la regla 1 por decisión explícita del dueño; se revierte al flujo fase a fase si aparecen incidencias.
+- Fase 7 (Importación y exportación): código completo.
+- Fase 8 (Autocompletado): código completo, compilación, pruebas y lint en verde.
+- Pendiente: prueba conjunta 7–10 en el teléfono y confirmación del usuario.
 
 ## Fase actual
 
-**Fase 7 — Importación y exportación.**
+**Fase 8 — Autocompletado.**
+
+### Fase 8 — Autocompletado (código completo)
+
+**Coincidencia estricta (pura, probada en JVM):**
+
+- `AutofillDomainMatcher` — normalización de host (esquema, ruta, puerto, `www.`) y coincidencia de dominio: exacta por defecto; subdominios solo si el usuario autorizó esa entrada (`allow_subdomains`). Rechaza dominios parecidos (phishing): `banco.com.evil.com`, `evbanco.com`, TLD distinto.
+- `AutofillMatcher` — navegadores aprobados con dominio web → match estricto; navegador sin dominio → nada; app nativa → SOLO con asociación confirmada; navegador/app desconocidos → nada. **12 pruebas nuevas.**
+- `AutofillPackagePolicy` — lista fija de navegadores (Chrome, Samsung Internet, Firefox, Edge, Brave, Opera, Vivaldi, DuckDuckGo). La identidad del llamador la resuelve el sistema por UID (no falsificable); se documenta por qué no se hardcodean certificados de navegadores (rotan con Play y romperían el autofill).
+
+**Persistencia (migración DB v2):**
+
+- `autofill_associations` (item ↔ paquete + huella de firma SHA-256), creada en `onCreate` y migrada en `onUpgrade` (v1→v2). La asociación solo se crea con confirmación explícita del usuario y se revalida contra la firma actual en cada uso.
+- `vault_items.allow_subdomains` (ALTER TABLE) + casilla en el editor.
+- `VaultItem.allowSubdomains` propagado también a `BackupItem` (respaldos conservan la autorización; campo con default, retro-compatible).
+
+**Componentes Android:**
+
+- `AtomicAutofillService` — `onFillRequest`: parse conservador de `AssistStructure` (hints username/password, htmlInfo `input type=password`, `webDomain`), bóveda desbloqueada → datasets con valores; bloqueada → dataset único «Desbloquear» (sin revelar si hay coincidencias). `onSaveRequest`: extrae lo escrito, guarda el secreto en memoria de proceso (`AutofillPendingSave`, timeout 60 s) y lanza confirmación; nunca guarda silenciosamente. Sin logs en todo el flujo.
+- `AutofillResponseFactory` — datasets con presentación (título·usuario; la contraseña nunca se muestra), `SaveInfo` para que el framework ofrezca guardar, y revalidación de asociaciones con firma.
+- `AutofillAuthActivity` (translúcida, `FLAG_SECURE`, no exportada) — desbloqueo huella/contraseña y devuelve el `FillResponse` como `EXTRA_AUTHENTICATION_RESULT`; cancelar = no rellenar nada.
+- `AutofillSaveActivity` — diálogo de confirmación explícita (origen, usuario, contraseña oculta con revelar), crear o actualizar elemento existente (mismo dominio normalizado + usuario), casilla «Asociar esta app» para nativas (guarda firma). Exige desbloqueo primero si la bóveda está bloqueada.
+- `AutofillHelpScreen` (icono candado en la lista) — guía en recursos para One UI (Samsung), Chrome y apps nativas.
+- Manifest: servicio con `BIND_AUTOFILL_SERVICE` (exclusivo del sistema), actividades no exportadas; **permisos del APK sin cambios** (CAMERA, USE_BIOMETRIC, USE_FINGERPRINT; sin INTERNET).
+
+**Decisiones técnicas:**
+
+- **Sugerencias inline en teclado (slices) aplazadas**: la única lib estable (`slice-builders` 1.0.0) es de 2020 (regla 9: obsoleta) y la 1.1 está en alpha (regla 10 lo prohíbe). Los datasets estándar del framework cubren el relleno en apps y navegadores. Documentado para decisión futura del dueño.
+- Adaptado a la superficie de SDK 37.1: presentación de dataset en el constructor (`setPresentation(RemoteViews)` ya no existe) y `setAuthentication(IntentSender)` de 1 argumento.
+- «Sugerencias» cuando la bóveda está desbloqueada: relleno directo (el usuario ya autenticó al abrir la app, coherente con el bloqueo inmediato al salir); bloqueada → siempre se pide autenticación.
+
+**Estado:** build + 141 pruebas + lint en verde. Pendiente de prueba en el teléfono (encadenada con fases 7, 9 y 10).
 
 ### Fase 7 — Importación y exportación (código completo)
 
@@ -404,7 +437,8 @@ La selección de carpeta funcionaba pero **crear respaldo fallaba**. Causas enco
 | 4. TOTP y QR | Terminada |
 | 5. Generador | Terminada |
 | 6. Respaldo y restauración | Terminada (con incidencias aplazadas por decisión del usuario) |
-| 7. Importación y exportación | En curso — código completo, pendiente de prueba en el teléfono |
+| 7. Importación y exportación | En curso — código completo, pendiente de prueba en el teléfono (encadenada) |
+| 8. Autocompletado | En curso — código completo, pendiente de prueba en el teléfono (encadenada) |
 | 8. Autocompletado | Pendiente |
 | 9. Pulido, rendimiento y accesibilidad | Pendiente |
 | 10. Revisión de seguridad y release | Pendiente |

@@ -62,6 +62,7 @@ object BackupDataMapper {
                     folderId = item.folderId,
                     isFavorite = item.isFavorite,
                     isTrashed = item.isTrashed,
+                    allowSubdomains = item.allowSubdomains,
                     createdAt = item.createdAt,
                     modifiedAt = item.modifiedAt,
                     payload = item.payload
@@ -137,6 +138,7 @@ object BackupDataMapper {
                 folderId = item.folderId?.takeIf { it in folderIds },
                 isFavorite = item.isFavorite,
                 isTrashed = item.isTrashed,
+                allowSubdomains = item.allowSubdomains,
                 createdAt = item.createdAt,
                 modifiedAt = item.modifiedAt,
                 payload = item.payload

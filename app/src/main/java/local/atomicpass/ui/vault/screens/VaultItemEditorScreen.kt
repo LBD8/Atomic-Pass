@@ -80,6 +80,7 @@ fun VaultItemEditorScreen(
 
     var title by remember { mutableStateOf(initialItem?.title ?: "") }
     var domain by remember { mutableStateOf(initialItem?.domain ?: "") }
+    var allowSubdomains by remember { mutableStateOf(initialItem?.allowSubdomains ?: false) }
     var username by remember { mutableStateOf(initialItem?.username ?: "") }
     var password by remember {
         mutableStateOf(initialItem?.payload?.password ?: "")
@@ -182,6 +183,22 @@ fun VaultItemEditorScreen(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
+
+            // Fase 8: autorización explícita de subdominios para el
+            // autocompletado de esta entrada (decisión aprobada).
+            if (domain.isNotBlank()) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    androidx.compose.material3.Checkbox(
+                        checked = allowSubdomains,
+                        onCheckedChange = { allowSubdomains = it }
+                    )
+                    Text(
+                        text = stringResource(R.string.editor_allow_subdomains),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
+                }
+            }
 
             OutlinedTextField(
                 value = username,
@@ -417,6 +434,7 @@ fun VaultItemEditorScreen(
                         domain = domain.takeIf { it.isNotEmpty() },
                         username = username.takeIf { it.isNotEmpty() },
                         folderId = folderId,
+                        allowSubdomains = allowSubdomains,
                         payload = payload,
                         modifiedAt = System.currentTimeMillis()
                     )
@@ -426,6 +444,7 @@ fun VaultItemEditorScreen(
                         domain = domain.takeIf { it.isNotEmpty() },
                         username = username.takeIf { it.isNotEmpty() },
                         folderId = folderId,
+                        allowSubdomains = allowSubdomains,
                         payload = payload
                     )
                 }

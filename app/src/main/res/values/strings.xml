@@ -201,4 +201,29 @@
     <string name="scanner_migration_hint">Apunta al QR de exportación de Google Authenticator (código de migración)</string>
     <string name="editor_notes_hint">Notas (opcional)</string>
     <string name="detail_notes_title">Notas</string>
+
+    <!-- Fase 8: autocompletado -->
+    <string name="autofill_service_label">Atomic Pass (autocompletado)</string>
+    <string name="autofill_dataset_subtitle">Atomic Pass</string>
+    <string name="autofill_unlock_title">Desbloquear para autocompletar</string>
+    <string name="autofill_save_title">Guardar credenciales</string>
+    <string name="autofill_save_origin">Origen: %1$s</string>
+    <string name="autofill_save_associate">Asociar esta app para futuros autocompletados (guarda su firma)</string>
+    <string name="autofill_save_success">Guardado en la bóveda</string>
+    <string name="autofill_save_error">No se pudo guardar. Comprueba que la bóveda esté desbloqueada.</string>
+    <string name="autofill_help_title">Autocompletado</string>
+    <string name="autofill_how_works_title">Cómo funciona</string>
+    <string name="autofill_how_works_body">Cuando toques un campo de inicio de sesión, Atomic Pass ofrecerá rellenar usuario y contraseña con la coincidencia estricta del dominio web o de la app. Si la bóveda está bloqueada, se pedirá autenticación antes de rellenar.</string>
+    <string name="autofill_activate_samsung_title">Activarlo en One UI (Samsung)</string>
+    <string name="autofill_activate_samsung_body">1. Ajustes del teléfono → Administración general → Contraseñas y autorrelleno.\n2. En «Servicio de autorrelleno» elige Atomic Pass.\n3. Acepta el aviso de confianza del servicio.\n\nA partir de ahí, los navegadores y apps compatibles ofrecerán tus credenciales.</string>
+    <string name="autofill_chrome_title">Chrome y navegadores</string>
+    <string name="autofill_chrome_body">Chrome usa el servicio de autorrelleno del sistema automáticamente: no hay que configurar nada dentro de Chrome. Si Chrome sugiere guardar contraseñas en su propio gestor, puedes ignorarlo o desactivarlo en Ajustes de Chrome → Configuración de contraseñas → «Guardar contraseñas».</string>
+    <string name="autofill_native_apps_title">Apps instaladas (no navegadores)</string>
+    <string name="autofill_native_apps_body">Para protegerse de apps suplantadas, una app solo recibe credenciales si tú la asociaste previamente a un elemento de la bóveda (casilla «Asociar esta app» al guardar, o desde el editor del elemento). Se guarda también la firma de la app; si se reinstala con otra firma, la asociación deja de aplicar.</string>
+    <string name="autofill_security_title">Reglas de seguridad</string>
+    <string name="autofill_security_body">· Coincidencia por dominio exacto; los subdominios solo si los autorizas en el elemento.\n· Nada se guarda sin tu confirmación explícita.\n· Las sugerencias nunca muestran la contraseña.\n· Atomic Pass no consulta la red: todo el autocompletado ocurre en el dispositivo.</string>
+    <string name="action_unlock">Desbloquear</string>
+    <string name="action_save">Guardar</string>
+    <string name="label_username">Usuario</string>
+    <string name="editor_allow_subdomains">Permitir autocompletado en subdominios de este dominio</string>
 </resources>

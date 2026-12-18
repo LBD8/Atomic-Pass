@@ -32,5 +32,38 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Autocompletado (fase 8). El permiso BIND_AUTOFILL_SERVICE es
+             exclusivo del sistema: solo el framework puede ligar al servicio.
+             Sin permisos de red. -->
+        <service
+            android:name=".autofill.AtomicAutofillService"
+            android:exported="true"
+            android:label="@string/autofill_service_label"
+            android:permission="android.permission.BIND_AUTOFILL_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.autofill.AutofillService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.autofill"
+                android:resource="@xml/autofill_service_config" />
+        </service>
+
+        <!-- Confirmaciones del autocompletado: solo las lanza el propio
+             servicio vía PendingIntent (exported=false). -->
+        <activity
+            android:name=".autofill.AutofillAuthActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@style/Theme.AtomicPass.Translucent" />
+
+        <activity
+            android:name=".autofill.AutofillSaveActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.AtomicPass.Translucent" />
     </application>
 </manifest>

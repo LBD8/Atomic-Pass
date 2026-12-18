@@ -7,6 +7,7 @@ import local.atomicpass.crypto.FormatVersion
 import local.atomicpass.crypto.VaultPayload
 import local.atomicpass.crypto.VaultPayloadCodec
 import local.atomicpass.data.payload.FieldPayloadCrypto
+import local.atomicpass.domain.model.AutofillItemMetadata
 import local.atomicpass.domain.model.Folder
 import local.atomicpass.domain.model.VaultItem
 import local.atomicpass.domain.model.VaultItemSearchResult
@@ -59,6 +60,7 @@ class VaultRepositoryImpl private constructor(
             put("folder_id", item.folderId)
             put("is_favorite", if (item.isFavorite) 1 else 0)
             put("is_trashed", if (item.isTrashed) 1 else 0)
+            put("allow_subdomains", if (item.allowSubdomains) 1 else 0)
             put("created_at", item.createdAt)
             put("modified_at", item.modifiedAt)
             put("encrypted_payload", blob)
@@ -385,6 +387,37 @@ class VaultRepositoryImpl private constructor(
         }
     }
 
+    override suspend fun getItemMetadataForAutofill(): List<AutofillItemMetadata> {
+        return withContext(Dispatchers.IO) {
+            val db = readableDb()
+            // Solo metadatos no secretos; nada de payloads ni descifrado.
+            val cursor = db.query(
+                "SELECT id, title, username, domain, allow_subdomains " +
+                    "FROM vault_items WHERE is_trashed = 0 ORDER BY title COLLATE NOCASE"
+            )
+            try {
+                val result = mutableListOf<AutofillItemMetadata>()
+                while (cursor.moveToNext()) {
+                    val getString = { index: Int ->
+                        if (cursor.isNull(index)) null else cursor.getString(index)
+                    }
+                    result.add(
+                        AutofillItemMetadata(
+                            itemId = cursor.getString(0),
+                            title = cursor.getString(1),
+                            username = getString(2),
+                            domain = getString(3),
+                            allowSubdomains = cursor.getInt(4) == 1
+                        )
+                    )
+                }
+                result
+            } finally {
+                cursor.close()
+            }
+        }
+    }
+
     private fun cursorToItem(cursor: android.database.Cursor, vaultKey: ByteArray): VaultItem {
         val getString = { index: Int ->
             if (cursor.isNull(index)) null else cursor.getString(index)
@@ -400,6 +433,7 @@ class VaultRepositoryImpl private constructor(
             folderId = getString(cursor.getColumnIndexOrThrow("folder_id")),
             isFavorite = cursor.getInt(cursor.getColumnIndexOrThrow("is_favorite")) == 1,
             isTrashed = cursor.getInt(cursor.getColumnIndexOrThrow("is_trashed")) == 1,
+            allowSubdomains = cursor.getInt(cursor.getColumnIndexOrThrow("allow_subdomains")) == 1,
             createdAt = cursor.getLong(cursor.getColumnIndexOrThrow("created_at")),
             modifiedAt = cursor.getLong(cursor.getColumnIndexOrThrow("modified_at")),
             payload = blobToPayload(id, blob, vaultKey)

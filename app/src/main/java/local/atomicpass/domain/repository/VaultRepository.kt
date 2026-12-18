@@ -1,5 +1,6 @@
 package local.atomicpass.domain.repository
 
+import local.atomicpass.domain.model.AutofillItemMetadata
 import local.atomicpass.domain.model.Folder
 import local.atomicpass.domain.model.VaultItem
 import local.atomicpass.domain.model.VaultItemSearchResult
@@ -84,4 +85,11 @@ interface VaultRepository {
      * mitad, no queda nada importado a medias.
      */
     suspend fun addFoldersAndItems(folders: List<Folder>, items: List<VaultItem>)
+
+    /**
+     * Metadatos ligeros de todos los elementos activos (no papelera) para
+     * el autocompletado (fase 8). Solo columnas de texto no secretas: no
+     * se descifra ningún payload.
+     */
+    suspend fun getItemMetadataForAutofill(): List<AutofillItemMetadata>
 }

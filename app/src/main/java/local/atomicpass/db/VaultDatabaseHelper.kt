@@ -25,7 +25,12 @@ class VaultDatabaseHelper private constructor(
 
     companion object {
         private const val DATABASE_NAME = "vault.db"
-        private const val DATABASE_VERSION = 1
+
+        /**
+         * v2 (fase 8): columna `allow_subdomains` en vault_items y tabla
+         * `autofill_associations` para el autocompletado.
+         */
+        private const val DATABASE_VERSION = 2
 
         @Volatile
         private var INSTANCE: VaultDatabaseHelper? = null
@@ -84,7 +89,8 @@ class VaultDatabaseHelper private constructor(
                     created_at INTEGER NOT NULL,
                     modified_at INTEGER NOT NULL,
                     encrypted_payload BLOB NOT NULL,
-                    payload_version INTEGER NOT NULL DEFAULT 1
+                    payload_version INTEGER NOT NULL DEFAULT 1,
+                    allow_subdomains INTEGER NOT NULL DEFAULT 0
                 )
                 """.trimIndent()
             )
@@ -100,13 +106,43 @@ class VaultDatabaseHelper private constructor(
                 """.trimIndent()
             )
 
+            createAutofillAssociationsTable(db)
+
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_items_domain ON vault_items(domain)")
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_items_folder ON vault_items(folder_id)")
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_items_favorite ON vault_items(is_favorite)")
         }
 
         override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {
-            // No hay migraciones aún. En versiones futuras, añadir aquí.
+            if (oldVersion < 2) {
+                // Migración de fase 8: autocompletado.
+                db.execSQL(
+                    "ALTER TABLE vault_items ADD COLUMN allow_subdomains " +
+                        "INTEGER NOT NULL DEFAULT 0"
+                )
+                createAutofillAssociationsTable(db)
+            }
+        }
+
+        private fun createAutofillAssociationsTable(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS autofill_associations (
+                    id TEXT PRIMARY KEY NOT NULL,
+                    item_id TEXT NOT NULL,
+                    package_name TEXT NOT NULL,
+                    signature_sha256 TEXT NOT NULL,
+                    created_at INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS idx_assoc_item ON autofill_associations(item_id)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS idx_assoc_package " +
+                    "ON autofill_associations(package_name)"
+            )
         }
     }
 }

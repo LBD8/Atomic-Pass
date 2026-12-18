@@ -32,6 +32,8 @@ data class BackupItem(
     val folderId: String? = null,
     val isFavorite: Boolean = false,
     val isTrashed: Boolean = false,
+    /** Fase 8: autorización de subdominios para el autocompletado. */
+    val allowSubdomains: Boolean = false,
     val createdAt: Long = 0,
     val modifiedAt: Long = 0,
     val payload: VaultPayload = VaultPayload()

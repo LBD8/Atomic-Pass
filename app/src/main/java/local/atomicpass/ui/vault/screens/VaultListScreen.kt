@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ImportExport
+import androidx.compose.material.icons.filled.Password
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
@@ -60,6 +61,7 @@ fun VaultListScreen(
     onOpenTrash: () -> Unit,
     onOpenBackupSettings: () -> Unit,
     onOpenImportExport: () -> Unit,
+    onOpenAutofillHelp: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -106,6 +108,12 @@ fun VaultListScreen(
                         Icon(
                             imageVector = Icons.Filled.ImportExport,
                             contentDescription = stringResource(R.string.import_export_title)
+                        )
+                    }
+                    IconButton(onClick = onOpenAutofillHelp) {
+                        Icon(
+                            imageVector = Icons.Filled.Password,
+                            contentDescription = stringResource(R.string.autofill_help_title)
                         )
                     }
                     IconButton(onClick = onOpenTrash) {

@@ -2,4 +2,14 @@
     <style name="Theme.AtomicPass" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/atomic_window_background</item>
     </style>
+
+    <!-- Tema translúcido para las actividades de confirmación del
+         autocompletado (fase 8): aparece como diálogo sobre la app llamadora. -->
+    <style name="Theme.AtomicPass.Translucent" parent="Theme.AtomicPass">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

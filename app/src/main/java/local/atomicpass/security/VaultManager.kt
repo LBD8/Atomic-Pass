@@ -32,6 +32,9 @@ import java.util.concurrent.TimeUnit
  */
 object VaultManager {
 
+    /** Identificador de la única bóveda de la app (decisión fase 2). */
+    const val DEFAULT_VAULT_ID = "default-vault"
+
     private const val LOCK_TIMEOUT_MINUTES = 5
 
     private val random = SecureRandom()
@@ -232,6 +235,12 @@ object VaultManager {
     }
 
     /**
+     * Verdadero si existe un wrapper de Keystore utilizable para el
+     * desbloqueo biométrico (usado por la UI para mostrar/ocultar el botón).
+     */
+    fun canBiometricUnlock(): Boolean = beginBiometricUnlock() != null
+
+    /**
      * Prepara el desbloqueo biométrico: devuelve el [Cipher] en modo
      * descifrado para usar como CryptoObject en BiometricPrompt.
      * Devuelve null si no hay wrapper de Keystore o la clave está invalidada.
@@ -365,6 +374,15 @@ object VaultManager {
      */
     fun getDatabaseHelper(context: Context): VaultDatabaseHelper {
         require(isUnlocked()) { "La bóveda está bloqueada" }
+        return databaseHelper ?: initializeDatabase(context, vaultKey!!)
+    }
+
+    /**
+     * Variante sin excepción para procesos en segundo plano (autocompletado):
+     * devuelve null si la bóveda está bloqueada, sin revelar el motivo.
+     */
+    fun getDatabaseHelperIfUnlocked(context: Context): VaultDatabaseHelper? {
+        if (!isUnlocked() || vaultKey == null) return null
         return databaseHelper ?: initializeDatabase(context, vaultKey!!)
     }
 

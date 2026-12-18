@@ -47,6 +47,7 @@ object VaultScreen {
     const val SCANNER_MIGRATION = "scanner_migration"
     const val BACKUP_SETTINGS = "backup_settings"
     const val IMPORT_EXPORT = "import_export"
+    const val AUTOFILL_HELP = "autofill_help"
 
     fun detail(itemId: String): String = "vault_detail/$itemId"
 
@@ -148,6 +149,9 @@ class MainActivity : FragmentActivity() {
                     },
                     onOpenImportExport = {
                         navController.navigate(VaultScreen.IMPORT_EXPORT)
+                    },
+                    onOpenAutofillHelp = {
+                        navController.navigate(VaultScreen.AUTOFILL_HELP)
                     }
                 )
             }
@@ -249,6 +253,11 @@ class MainActivity : FragmentActivity() {
                 BackupSettingsScreen(
                     viewModel = vaultViewModel,
                     backupManager = backupManager,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(VaultScreen.AUTOFILL_HELP) {
+                local.atomicpass.ui.autofill.AutofillHelpScreen(
                     onBack = { navController.popBackStack() }
                 )
             }
